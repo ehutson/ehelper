@@ -105,15 +105,9 @@ pins = ["Drain", "Gate", "Source"]
 
 [[part]]
 name = "J111 to J113"
-aliases = ["J111", "J112", "J113"]
+aliases = ["J111", "J112", "J113", "MMBFJ111", "MMBFJ112", "MMBFJ113"]
 kind = "N-channel JFET, switching"
-[[part.datasheet]]
-maker = "onsemi"
-document = "J111/D Rev. 2, March 2006"
-url = "https://www.onsemi.com/pub/Collateral/J111-D.PDF"
-[[part.datasheet.pinout]]
-package = "TO-92"
-pins = ["Drain", "Source", "Gate"]
+notes = ["The MMBFJ parts are the surface-mount versions."]
 [[part.datasheet]]
 maker = "onsemi"
 document = "MMBFJ113/D Rev. 5, March 2023"
@@ -124,6 +118,12 @@ values = [
     ["Cutoff voltage", "J111: −3 to −10 V, J112: −1 to −5 V, J113: −0.5 to −3 V"],
     ["On resistance", "J111: 30 Ω max, J112: 50 Ω max, J113: 100 Ω max"],
 ]
+[[part.datasheet.pinout]]
+package = "TO-92"
+pins = ["Drain", "Source", "Gate"]
+[[part.datasheet.pinout]]
+package = "SOT-23"
+pins = ["Drain", "Source", "Gate"]
 
 [[part]]
 name = "2SK170 and LSK170"

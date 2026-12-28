@@ -33,7 +33,6 @@ values = [
 ]
 [[part.datasheet.pinout]]
 package = "TO-220-5"
-source = "kicad"
 pins = ["IN+", "IN−", "V−", "OUT", "V+"]
 
 [[part]]
@@ -57,7 +56,7 @@ pins = ["IN+", "IN−", "V−", "OUT", "V+"]
 name = "LM3886"
 aliases = ["LM3886T", "LM3886TF"]
 kind = "68 W power amp"
-notes = ["It stays muted until more than 0.5 mA is drawn out of pin 8."]
+notes = ["It stays muted until more than 0.5 mA is drawn out of pin 8.", "The LM3886T's tab is at the negative supply voltage. The LM3886TF's tab is insulated."]
 [[part.datasheet]]
 maker = "Texas Instruments"
 document = "SNAS091C, March 2013"
@@ -70,7 +69,6 @@ values = [
 ]
 [[part.datasheet.pinout]]
 package = "TO-220-11"
-source = "kicad"
 pins = ["V+", "NC", "OUT", "V−", "V+", "NC", "GND", "MUTE", "IN−", "IN+", "NC"]
 
 [[part]]

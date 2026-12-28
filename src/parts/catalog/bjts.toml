@@ -267,16 +267,8 @@ pins = ["Emitter", "Collector", "Base"]
 
 [[part]]
 name = "2N5551"
-aliases = ["2N5550", "2N5551"]
 kind = "NPN, high voltage"
 notes = ["Versions ending in -C have the collector in the middle. Check the full number on the part."]
-[[part.datasheet]]
-maker = "onsemi"
-document = "2N5550/D Rev. 1, June 2001"
-url = "https://docs.rs-online.com/4dba/0900766b801cfe1c.pdf"
-[[part.datasheet.pinout]]
-package = "TO-92"
-pins = ["Emitter", "Base", "Collector"]
 [[part.datasheet]]
 maker = "onsemi"
 document = "2N5551T/D Rev. 7, January 2026"
@@ -288,6 +280,9 @@ values = [
     ["hFE at 10 mA", "80 to 250"],
     ["Transition frequency", "100 MHz"],
 ]
+[[part.datasheet.pinout]]
+package = "TO-92"
+pins = ["Emitter", "Base", "Collector"]
 
 [[part]]
 name = "2N5401"
