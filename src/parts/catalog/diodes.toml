@@ -1,0 +1,120 @@
+group = "Diodes and photocells"
+
+[[part]]
+name = "1N4148"
+kind = "Silicon signal diode"
+[[part.datasheet]]
+maker = "Nexperia"
+document = "1N4148/1N4448, August 2004"
+url = "https://assets.nexperia.com/documents/data-sheet/1N4148_1N4448.pdf"
+values = [
+    ["Reverse voltage, max", "100 V"],
+    ["Forward current, max", "200 mA"],
+    ["Forward voltage", "1 V max at 10 mA"],
+    ["Reverse recovery", "4 ns max"],
+]
+[[part.datasheet.pinout]]
+package = "Axial diode"
+pins = ["Cathode", "Anode"]
+
+[[part]]
+name = "1N914"
+kind = "Silicon signal diode"
+[[part.datasheet]]
+maker = "Vishay"
+document = "85622 Rev. 2.2, November 2024"
+url = "http://www.vishay.com/docs/85622/1n914.pdf"
+values = [
+    ["Reverse voltage, max", "75 V (100 V peak)"],
+    ["Forward current, max", "300 mA"],
+    ["Forward voltage", "1 V max at 10 mA"],
+    ["Reverse recovery", "4 ns max"],
+]
+[[part.datasheet.pinout]]
+package = "Axial diode"
+pins = ["Cathode", "Anode"]
+
+[[part]]
+name = "1N34A"
+kind = "Germanium diode"
+[[part.datasheet]]
+maker = "MCC"
+document = "1N34A Rev. 8, May 2009"
+url = "https://www.mouser.co.id/datasheet/2/258/mcc_1n34ado-7-1179789.pdf"
+values = [
+    ["Reverse voltage, max", "65 V peak"],
+    ["Forward current, max", "50 mA"],
+    ["Forward voltage", "1 V max at 5 mA"],
+    ["Reverse current", "30 µA max at 10 V"],
+]
+[[part.datasheet.pinout]]
+package = "Axial diode"
+pins = ["Cathode", "Anode"]
+
+[[part]]
+name = "BAT41"
+kind = "Schottky signal diode"
+[[part.datasheet]]
+maker = "Vishay"
+document = "85659 Rev. 2.1, November 2024"
+url = "http://www.vishay.com/docs/85659/bat41.pdf"
+values = [
+    ["Reverse voltage, max", "100 V"],
+    ["Forward current, max", "100 mA"],
+    ["Forward voltage", "0.40 to 0.45 V at 1 mA"],
+]
+[[part.datasheet.pinout]]
+package = "Axial diode"
+pins = ["Cathode", "Anode"]
+
+[[part]]
+name = "1N5817 to 1N5819"
+aliases = ["1N5817", "1N5818", "1N5819"]
+kind = "Schottky rectifier, 1 A"
+[[part.datasheet]]
+maker = "Vishay"
+document = "88525, July 2020"
+url = "http://www.vishay.com/docs/88525/1n5817.pdf"
+values = [
+    ["Reverse voltage, max", "1N5817: 20 V, 1N5818: 30 V, 1N5819: 40 V"],
+    ["Forward current, max", "1 A"],
+    ["Forward voltage at 1 A, max", "1N5817: 0.45 V, 1N5818: 0.55 V, 1N5819: 0.60 V"],
+]
+[[part.datasheet.pinout]]
+package = "Axial diode"
+pins = ["Cathode", "Anode"]
+
+[[part]]
+name = "1N4001 to 1N4007"
+aliases = ["1N4001", "1N4002", "1N4003", "1N4004", "1N4005", "1N4006", "1N4007"]
+kind = "Silicon rectifier, 1 A"
+[[part.datasheet]]
+maker = "Vishay"
+document = "88503, April 2020"
+url = "http://www.vishay.com/docs/88503/1n4001.pdf"
+values = [
+    ["Reverse voltage, 1N4001 to 1N4004", "50, 100, 200, 400 V"],
+    ["Reverse voltage, 1N4005 to 1N4007", "600, 800, 1000 V"],
+    ["Forward current, max", "1 A"],
+    ["Forward voltage", "1.1 V max at 1 A"],
+]
+[[part.datasheet.pinout]]
+package = "Axial diode"
+pins = ["Cathode", "Anode"]
+
+[[part]]
+name = "VTL5C3"
+aliases = ["VTL5C3", "vactrol"]
+kind = "LED and photocell optocoupler"
+notes = ["No pin order is shown because the sources disagree about which LED lead is which. Find the LED pair and its direction with a meter's diode test."]
+[[part.datasheet]]
+maker = "Maker not stated"
+document = "VTL5C3"
+url = "https://akizukidenshi.com/goodsaffix/vtl5c3.pdf"
+values = [
+    ["LED current, max", "40 mA"],
+    ["Dark resistance", "10 MΩ min after 10 s"],
+    ["Turn-on time", "2.5 ms typical"],
+    ["Turn-off time", "35 ms max to 100 kΩ"],
+    ["Cell voltage, max", "250 V"],
+]

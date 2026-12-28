@@ -1,0 +1,416 @@
+group = "Bipolar transistors"
+
+[[part]]
+name = "2N3904"
+kind = "NPN, small signal"
+[[part.datasheet]]
+maker = "onsemi"
+document = "2N3903/D Rev. 9, August 2021"
+url = "https://www.onsemi.com/pub/Collateral/2N3903-D.PDF"
+values = [
+    ["Collector-emitter voltage, max", "40 V"],
+    ["Collector current, max", "200 mA"],
+    ["Power, max", "625 mW"],
+    ["hFE at 10 mA", "100 min"],
+    ["Transition frequency", "300 MHz min"],
+]
+[[part.datasheet.pinout]]
+package = "TO-92"
+pins = ["Emitter", "Base", "Collector"]
+
+[[part]]
+name = "2N3906"
+kind = "PNP, small signal"
+[[part.datasheet]]
+maker = "onsemi"
+document = "2N3906/D Rev. 4, February 2010"
+url = "https://www.onsemi.com/pub/Collateral/2N3906-D.PDF"
+values = [
+    ["Collector-emitter voltage, max", "40 V"],
+    ["Collector current, max", "200 mA"],
+    ["Power, max", "625 mW"],
+    ["Transition frequency", "250 MHz min"],
+]
+[[part.datasheet.pinout]]
+package = "TO-92"
+pins = ["Emitter", "Base", "Collector"]
+
+[[part]]
+name = "2N5088 and 2N5089"
+aliases = ["2N5088", "2N5089"]
+kind = "NPN, low noise, high gain"
+[[part.datasheet]]
+maker = "Central Semiconductor"
+document = "2N5088/2N5089 R1, June 2016"
+url = "https://www.mouser.com/datasheet/2/68/2n5088_2520series-1130989.pdf"
+values = [
+    ["Collector-emitter voltage, max", "30 V (2N5089: 25 V)"],
+    ["Collector current, max", "50 mA"],
+    ["Power, max", "625 mW"],
+    ["hFE at 0.1 mA", "300 to 900 (2N5089: 400 to 1200)"],
+    ["Transition frequency", "50 MHz min"],
+    ["Noise figure", "3 dB max (2N5089: 2 dB max)"],
+]
+[[part.datasheet.pinout]]
+package = "TO-92"
+pins = ["Emitter", "Base", "Collector"]
+
+[[part]]
+name = "MPSA18"
+kind = "NPN, low noise, very high gain"
+[[part.datasheet]]
+maker = "Central Semiconductor"
+document = "MPSA18 R0, February 2012"
+url = "https://my.centralsemi.com/datasheets/MPSA18.PDF"
+values = [
+    ["Collector-emitter voltage, max", "45 V"],
+    ["Collector current, max", "200 mA"],
+    ["Power, max", "625 mW"],
+    ["hFE at 10 µA", "400 min"],
+    ["hFE at 10 mA", "500 to 1500"],
+    ["Transition frequency", "100 MHz min"],
+]
+[[part.datasheet.pinout]]
+package = "TO-92"
+pins = ["Emitter", "Base", "Collector"]
+[[part.datasheet]]
+maker = "onsemi"
+document = "MPSA18/D Rev. 1, March 2001"
+url = "https://www.amstzone.org/MPSA18-OnSemi.pdf"
+[[part.datasheet.pinout]]
+package = "TO-92"
+pins = ["Emitter", "Base", "Collector"]
+
+[[part]]
+name = "MPSA13"
+kind = "NPN Darlington"
+[[part.datasheet]]
+maker = "onsemi"
+document = "MPSA13/D Rev. 4, April 2007"
+url = "https://www.mouser.com/datasheet/3/101/1/MPSA13-D.PDF"
+values = [
+    ["Collector-emitter voltage, max", "30 V"],
+    ["Collector current, max", "500 mA"],
+    ["Power, max", "625 mW"],
+    ["hFE at 10 mA", "5000 min"],
+    ["hFE at 100 mA", "10000 min"],
+]
+[[part.datasheet.pinout]]
+package = "TO-92"
+pins = ["Emitter", "Base", "Collector"]
+
+[[part]]
+name = "2N2222 in plastic"
+aliases = ["2N2222", "2N2222A", "PN2222", "PN2222A", "P2N2222A"]
+kind = "NPN, switching and general purpose"
+notes = ["The metal 2N2222 isn't covered here. Only the plastic TO-92 versions are."]
+[[part.datasheet]]
+maker = "onsemi"
+version = "PN2222"
+document = "PN2222T/D Rev. 4, June 2024"
+url = "https://www.onsemi.com/pdf/datasheet/pn2222t-d.pdf"
+values = [
+    ["Collector-emitter voltage, max", "30 V"],
+    ["Collector current, max", "600 mA"],
+    ["Power, max", "625 mW"],
+    ["hFE at 150 mA", "100 to 300"],
+    ["Transition frequency", "300 MHz"],
+]
+[[part.datasheet.pinout]]
+package = "TO-92"
+pins = ["Emitter", "Base", "Collector"]
+[[part.datasheet]]
+maker = "onsemi"
+version = "P2N2222A"
+document = "P2N2222A/D Rev. 7, January 2013"
+url = "https://www.onsemi.com/pdf/datasheet/p2n2222a-d.pdf"
+values = [
+    ["Collector-emitter voltage, max", "40 V"],
+    ["Collector current, max", "600 mA"],
+    ["Power, max", "625 mW"],
+    ["hFE at 150 mA", "100 to 300"],
+    ["Transition frequency", "300 MHz min"],
+]
+[[part.datasheet.pinout]]
+package = "TO-92"
+pins = ["Collector", "Base", "Emitter"]
+
+[[part]]
+name = "BC546 to BC550"
+aliases = ["BC546", "BC547", "BC548", "BC549", "BC550"]
+kind = "NPN, small signal"
+[[part.datasheet]]
+maker = "onsemi"
+document = "BC550/D Rev. 6, February 2026"
+url = "https://www.onsemi.com/pub/Collateral/BC550-D.pdf"
+values = [
+    ["Collector-emitter voltage, max", "BC546: 65 V, BC547 and BC550: 45 V, BC548 and BC549: 30 V"],
+    ["Collector current, max", "100 mA"],
+    ["Power, max", "500 mW"],
+    ["hFE at 2 mA", "A: 110 to 220, B: 200 to 450, C: 420 to 800"],
+    ["Transition frequency", "300 MHz typical"],
+    ["Noise figure", "2 dB typical (BC549 and BC550: 1.2 dB)"],
+]
+[[part.datasheet.pinout]]
+package = "TO-92"
+pins = ["Collector", "Base", "Emitter"]
+
+[[part]]
+name = "BC556 to BC560"
+aliases = ["BC556", "BC557", "BC558", "BC559", "BC560"]
+kind = "PNP, small signal"
+[[part.datasheet]]
+maker = "onsemi"
+document = "BC556BTA/D Rev. 3, June 2024"
+url = "https://www.onsemi.com/pub/Collateral/BC556BTA-D.pdf"
+values = [
+    ["Collector-emitter voltage, max", "BC556: 65 V, BC557 and BC560: 45 V, BC558 and BC559: 30 V"],
+    ["Collector current, max", "100 mA"],
+    ["Power, max", "500 mW"],
+    ["hFE at 2 mA", "A: 110 to 220, B: 200 to 450, C: 420 to 800"],
+    ["Transition frequency", "150 MHz typical"],
+    ["Noise figure", "2 dB typical (BC559 and BC560: 1 dB)"],
+]
+[[part.datasheet.pinout]]
+package = "TO-92"
+pins = ["Collector", "Base", "Emitter"]
+
+[[part]]
+name = "BC327"
+kind = "PNP, medium current"
+[[part.datasheet]]
+maker = "onsemi"
+document = "BC327-FCS/D Rev. 2, January 2024"
+url = "https://www.onsemi.com/pdf/datasheet/bc327-d.pdf"
+values = [
+    ["Collector-emitter voltage, max", "45 V"],
+    ["Collector current, max", "800 mA"],
+    ["Power, max", "625 mW"],
+    ["hFE at 100 mA", "-16: 100 to 250, -25: 160 to 400, -40: 250 to 630"],
+    ["Transition frequency", "100 MHz typical"],
+]
+[[part.datasheet.pinout]]
+package = "TO-92"
+pins = ["Collector", "Base", "Emitter"]
+
+[[part]]
+name = "BC337"
+aliases = ["BC337", "BC338"]
+kind = "NPN, medium current"
+[[part.datasheet]]
+maker = "Fairchild"
+document = "BC337/BC338, September 2015"
+url = "https://datasheetspdf.com/pdf/128270/FairchildSemiconductor/BC338/1"
+[[part.datasheet.pinout]]
+package = "TO-92"
+pins = ["Collector", "Base", "Emitter"]
+[[part.datasheet]]
+maker = "Diotec"
+document = "Version 2026-03-30"
+url = "https://diotec.com/tl_files/diotec/files/pdf/datasheets/bc337.pdf"
+values = [
+    ["Collector-emitter voltage, max", "45 V (BC338: 25 V)"],
+    ["Collector current, max", "800 mA"],
+    ["Power, max", "625 mW"],
+    ["hFE at 100 mA", "-16: 100 to 250, -25: 160 to 400, -40: 250 to 630"],
+    ["Transition frequency", "100 MHz typical"],
+]
+
+[[part]]
+name = "BC107 to BC109"
+aliases = ["BC107", "BC108", "BC109"]
+kind = "NPN, small signal, metal can"
+[[part.datasheet]]
+maker = "Central Semiconductor"
+document = "BC107 series R1, August 2012"
+url = "https://my.centralsemi.com/datasheets/BC107.PDF"
+values = [
+    ["Collector-emitter voltage, max", "BC107: 45 V, BC108 and BC109: 25 V"],
+    ["Collector current, max", "200 mA"],
+    ["Power, max", "600 mW"],
+    ["hFE at 2 mA", "BC107: 110 to 450, B: 200 to 450, C: 420 to 800"],
+    ["Transition frequency", "150 MHz"],
+    ["Noise figure", "10 dB max (BC109: 4 dB max)"],
+]
+[[part.datasheet.pinout]]
+package = "TO-18"
+pins = ["Emitter", "Base", "Collector"]
+
+[[part]]
+name = "2SC1815"
+aliases = ["2SC1815", "C1815", "KSC1815"]
+kind = "NPN, small signal"
+notes = ["The base is on the outside, not in the middle."]
+[[part.datasheet]]
+maker = "Fairchild"
+version = "KSC1815"
+document = "KSC1815 Rev. 1.8, May 2016"
+url = "https://www.mouser.com/datasheet/2/308/KSC1815-1301235.pdf"
+values = [
+    ["Collector-emitter voltage, max", "50 V"],
+    ["Collector current, max", "150 mA"],
+    ["Power, max", "400 mW"],
+    ["hFE at 2 mA", "O: 70 to 140, Y: 120 to 240, GR: 200 to 400, L: 350 to 700"],
+    ["Transition frequency", "80 MHz"],
+]
+[[part.datasheet.pinout]]
+package = "TO-92"
+pins = ["Emitter", "Collector", "Base"]
+[[part.datasheet]]
+maker = "MCC"
+version = "2SC1815"
+document = "Rev. 3-2, December 2020"
+url = "https://mccsemi.com/pdf/Products/2SC1815(TO-92).pdf"
+[[part.datasheet.pinout]]
+package = "TO-92"
+pins = ["Emitter", "Collector", "Base"]
+
+[[part]]
+name = "2N5551"
+kind = "NPN, high voltage"
+notes = ["Versions ending in -C have the collector in the middle. Check the full number on the part."]
+[[part.datasheet]]
+maker = "onsemi"
+document = "2N5551T/D Rev. 7, January 2026"
+url = "https://www.onsemi.com/pub/Collateral/2N5551T-D.PDF"
+values = [
+    ["Collector-emitter voltage, max", "160 V"],
+    ["Collector current, max", "600 mA"],
+    ["Power, max", "625 mW"],
+    ["hFE at 10 mA", "80 to 250"],
+    ["Transition frequency", "100 MHz"],
+]
+[[part.datasheet.pinout]]
+package = "TO-92"
+pins = ["Emitter", "Base", "Collector"]
+
+[[part]]
+name = "2N5401"
+kind = "PNP, high voltage"
+[[part.datasheet]]
+maker = "onsemi"
+document = "2N5401 Rev. 2.1, May 2016"
+url = "https://pdf.elecfans.com/ONSEMI/2N5401G.html"
+values = [
+    ["Collector-emitter voltage, max", "150 V"],
+    ["Collector current, max", "600 mA"],
+    ["Power, max", "625 mW"],
+    ["hFE", "60 to 240 (Y class: 120 to 240)"],
+    ["Transition frequency", "100 to 400 MHz"],
+]
+[[part.datasheet.pinout]]
+package = "TO-92"
+pins = ["Emitter", "Base", "Collector"]
+
+[[part]]
+name = "BD135, BD137 and BD139"
+aliases = ["BD135", "BD137", "BD139"]
+kind = "NPN, driver"
+[[part.datasheet]]
+maker = "onsemi"
+document = "BD139/D Rev. 3, April 2026"
+url = "https://www.onsemi.com/download/data-sheet/pdf/bd139-d.pdf"
+values = [
+    ["Collector-emitter voltage, max", "BD135: 45 V, BD137: 60 V, BD139: 80 V"],
+    ["Collector current, max", "1.5 A"],
+    ["Power, max", "12.5 W with the case at 25 °C, 1.25 W in free air"],
+    ["hFE at 150 mA", "40 to 250"],
+]
+[[part.datasheet.pinout]]
+package = "TO-126"
+pins = ["Emitter", "Collector", "Base"]
+
+[[part]]
+name = "BD136, BD138 and BD140"
+aliases = ["BD136", "BD138", "BD140"]
+kind = "PNP, driver"
+[[part.datasheet]]
+maker = "onsemi"
+document = "BD136/D Rev. 2, May 2024"
+url = "https://www.onsemi.com/download/data-sheet/pdf/bd136-d.pdf"
+values = [
+    ["Collector-emitter voltage, max", "BD136: 45 V, BD138: 60 V, BD140: 80 V"],
+    ["Collector current, max", "1.5 A"],
+    ["Power, max", "12.5 W with the case at 25 °C, 1.25 W in free air"],
+    ["hFE at 150 mA", "-10: 63 to 160, -16: 100 to 250"],
+]
+[[part.datasheet.pinout]]
+package = "TO-126"
+pins = ["Emitter", "Collector", "Base"]
+
+[[part]]
+name = "TIP41C and TIP42C"
+aliases = ["TIP41", "TIP41A", "TIP41B", "TIP41C", "TIP42", "TIP42A", "TIP42B", "TIP42C"]
+kind = "Power pair, TIP41 NPN and TIP42 PNP"
+notes = ["The tab is connected to the collector."]
+[[part.datasheet]]
+maker = "onsemi"
+document = "TIP41A/D Rev. 12, June 2024"
+url = "https://www.onsemi.com/pdf/datasheet/tip41a-d.pdf"
+values = [
+    ["Collector-emitter voltage, max", "100 V (C versions)"],
+    ["Collector current, max", "6 A"],
+    ["Power, max", "65 W with the case at 25 °C, 2 W in free air"],
+    ["hFE", "30 min at 0.3 A, 15 min at 3 A"],
+    ["Transition frequency", "3 MHz min"],
+]
+[[part.datasheet.pinout]]
+package = "TO-220"
+pins = ["Base", "Collector", "Emitter"]
+
+[[part]]
+name = "TIP120 to TIP122"
+aliases = ["TIP120", "TIP121", "TIP122"]
+kind = "NPN power Darlington"
+notes = ["The tab is connected to the collector."]
+[[part.datasheet]]
+maker = "onsemi"
+document = "TIP120/D Rev. 10, June 2024"
+url = "https://www.onsemi.com/pub/Collateral/TIP120-D.PDF"
+values = [
+    ["Collector-emitter voltage, max", "TIP120: 60 V, TIP121: 80 V, TIP122: 100 V"],
+    ["Collector current, max", "5 A"],
+    ["Power, max", "65 W with the case at 25 °C, 2 W in free air"],
+    ["hFE at 0.5 A and 3 A", "1000 min"],
+]
+[[part.datasheet.pinout]]
+package = "TO-220"
+pins = ["Base", "Collector", "Emitter"]
+
+[[part]]
+name = "TIP125 to TIP127"
+aliases = ["TIP125", "TIP126", "TIP127"]
+kind = "PNP power Darlington"
+notes = ["The tab is connected to the collector."]
+[[part.datasheet]]
+maker = "onsemi"
+document = "TIP120/D Rev. 10, June 2024"
+url = "https://www.onsemi.com/pub/Collateral/TIP120-D.PDF"
+values = [
+    ["Collector-emitter voltage, max", "TIP125: 60 V, TIP126: 80 V, TIP127: 100 V"],
+    ["Collector current, max", "5 A"],
+    ["Power, max", "65 W with the case at 25 °C, 2 W in free air"],
+    ["hFE at 0.5 A and 3 A", "1000 min"],
+]
+[[part.datasheet.pinout]]
+package = "TO-220"
+pins = ["Base", "Collector", "Emitter"]
+
+[[part]]
+name = "2N3055 and MJ2955"
+aliases = ["2N3055", "MJ2955"]
+kind = "Power pair, 2N3055 NPN and MJ2955 PNP"
+[[part.datasheet]]
+maker = "onsemi"
+document = "2N3055/D Rev. 7, October 2024"
+url = "https://www.onsemi.com/pdf/datasheet/2n3055-d.pdf"
+values = [
+    ["Collector-emitter voltage, max", "60 V"],
+    ["Collector current, max", "15 A"],
+    ["Power, max", "115 W with the case at 25 °C"],
+    ["hFE at 4 A", "20 to 70"],
+    ["Transition frequency", "2.5 MHz min"],
+]
+[[part.datasheet.pinout]]
+package = "TO-3"
+pins = ["Base", "Emitter", "Collector"]

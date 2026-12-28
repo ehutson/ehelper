@@ -260,3 +260,29 @@ fn a_board_hides_layers_and_a_damaged_one_says_so() {
     click(&mut app, "broken.kicad_pcb");
     wait_for(&mut app, "Try again");
 }
+
+#[test]
+fn typing_a_part_number_shows_its_pins() {
+    let data = tempfile::tempdir().unwrap();
+    let mut app = window(data.path());
+    click(&mut app, "Look up parts");
+    type_into(&mut app, "Part number or type", "bs170");
+    assert!(
+        app.query_by_label("TO-92: 1 Drain, 2 Gate, 3 Source")
+            .is_some()
+    );
+    type_into(&mut app, "Part number or type", "XYZ123");
+    assert!(app.query_by_label("“XYZ123” isn't in the list.").is_some());
+}
+
+/// Also fails if a drawing or value uses a character that the app's fonts don't have.
+#[test]
+fn every_part_can_be_shown() {
+    let data = tempfile::tempdir().unwrap();
+    let mut app = window(data.path());
+    click(&mut app, "Look up parts");
+    for part in ehelper::parts::ALL.iter() {
+        type_into(&mut app, "Part number or type", &part.name);
+        assert!(app.query_by_label(&part.kind).is_some(), "{}", part.name);
+    }
+}
