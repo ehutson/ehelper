@@ -1,0 +1,9 @@
+//! ehelper: a desktop workbench for electronics projects.
+
+pub mod app;
+pub mod calculators;
+pub mod db;
+pub mod identify;
+mod notice;
+pub mod projects;
+pub mod units;

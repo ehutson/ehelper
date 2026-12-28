@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=ehelper
+Comment=Projects, audio calculators and part identification
+Exec=ehelper
+Icon=ehelper
+Terminal=false
+Categories=Electronics;Engineering;

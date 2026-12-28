@@ -1,0 +1,162 @@
+//! Drives the whole window the way a user would, without a display.
+
+use std::fs;
+use std::path::Path;
+use std::thread;
+use std::time::{Duration, Instant};
+
+use eframe::egui::{self, Role};
+use egui_kittest::{Harness, kittest::Queryable};
+use ehelper::app::App;
+use ehelper::db;
+use ehelper::projects::Store;
+
+type Window = Harness<'static, Option<App>>;
+
+fn window(data: &Path) -> Window {
+    let database = data.join("test.db");
+    let mut window = Harness::builder()
+        .with_size([1200.0, 800.0])
+        .build_ui_state(
+            move |ui, app: &mut Option<App>| {
+                app.get_or_insert_with(|| {
+                    let store = Store::new(db::open(&database).unwrap());
+                    App::new(store, ui.ctx()).unwrap()
+                })
+                .show(ui);
+            },
+            None,
+        );
+    window.run_steps(3);
+    window
+}
+
+fn click(window: &mut Window, label: &str) {
+    // The same words can also be a heading, so prefer the button.
+    let button = window.query_by_role_and_label(Role::Button, label);
+    button.unwrap_or_else(|| window.get_by_label(label)).click();
+    window.run_steps(3);
+}
+
+fn type_into(window: &mut Window, label: &str, text: &str) {
+    let field = window.get_by_role_and_label(Role::TextInput, label);
+    field.focus();
+    window.run_steps(1);
+    window.key_press_modifiers(egui::Modifiers::COMMAND, egui::Key::A);
+    window.run_steps(1);
+    window
+        .get_by_role_and_label(Role::TextInput, label)
+        .type_text(text);
+    window.run_steps(3);
+}
+
+fn wait_for(window: &mut Window, label: &str) {
+    let start = Instant::now();
+    while window.query_by_label(label).is_none() {
+        assert!(start.elapsed() < Duration::from_secs(5), "no “{label}”");
+        thread::sleep(Duration::from_millis(10));
+        window.run_steps(1);
+    }
+}
+
+fn add_project(window: &mut Window, folder: &Path, name: &str) {
+    click(window, "Add project…");
+    type_into(window, "Folder", folder.to_str().unwrap());
+    type_into(window, "Name", name);
+    click(window, "Add");
+}
+
+#[test]
+fn saves_a_calculation_to_a_project_and_opens_it_again() {
+    let (data, folder) = (tempfile::tempdir().unwrap(), tempfile::tempdir().unwrap());
+    fs::write(folder.path().join("fuzz.kicad_sch"), "").unwrap();
+    let mut app = window(data.path());
+    add_project(&mut app, folder.path(), "Fuzz");
+    wait_for(&mut app, "fuzz.kicad_sch");
+
+    click(&mut app, "Calculators");
+    click(&mut app, "RC filter");
+    type_into(&mut app, "Resistor", "10k");
+    type_into(&mut app, "Capacitor", "10n");
+    assert!(app.query_by_label("1.592 kHz").is_some());
+    type_into(&mut app, "Save as", "Treble cut");
+    click(&mut app, "Save");
+
+    // A new window reads everything back from disk.
+    drop(app);
+    let mut app = window(data.path());
+    click(&mut app, "Fuzz");
+    assert!(app.query_by_label("Treble cut").is_some());
+    click(&mut app, "Open");
+    assert!(app.query_by_label("1.592 kHz").is_some());
+    type_into(&mut app, "Capacitor", "1n");
+    click(&mut app, "Update");
+    click(&mut app, "Projects");
+    assert!(app.query_by_label("15.92 kHz").is_some());
+    assert!(app.query_by_label("1.592 kHz").is_none());
+}
+
+#[test]
+fn leaving_a_note_saves_it_but_never_over_an_outside_change() {
+    let (data, folder) = (tempfile::tempdir().unwrap(), tempfile::tempdir().unwrap());
+    let mut app = window(data.path());
+    add_project(&mut app, folder.path(), "Fuzz");
+    click(&mut app, "New note…");
+    type_into(&mut app, "Title", "Bias");
+    click(&mut app, "Create");
+    let path = folder.path().join("notes/bias.md");
+
+    let write = |app: &mut Window, text: &str| {
+        app.get_by_role(Role::MultilineTextInput).focus();
+        app.run_steps(1);
+        app.get_by_role(Role::MultilineTextInput).type_text(text);
+        app.run_steps(1);
+    };
+    write(&mut app, "first");
+    click(&mut app, "Calculators");
+    assert!(fs::read_to_string(&path).unwrap().contains("first"));
+
+    click(&mut app, "Projects");
+    write(&mut app, "second");
+    fs::write(&path, "from another editor").unwrap();
+    click(&mut app, "Calculators");
+    assert_eq!(fs::read_to_string(&path).unwrap(), "from another editor");
+    click(&mut app, "Keep what's here");
+    assert!(fs::read_to_string(&path).unwrap().contains("second"));
+}
+
+#[test]
+fn removing_a_project_leaves_its_folder_alone() {
+    let (data, folder) = (tempfile::tempdir().unwrap(), tempfile::tempdir().unwrap());
+    fs::write(folder.path().join("fuzz.kicad_sch"), "keep me").unwrap();
+    let mut app = window(data.path());
+    add_project(&mut app, folder.path(), "Fuzz");
+    click(&mut app, "Remove…");
+    click(&mut app, "Remove");
+    assert!(app.query_by_label("Fuzz").is_none());
+    let kept = fs::read_to_string(folder.path().join("fuzz.kicad_sch")).unwrap();
+    assert_eq!(kept, "keep me");
+}
+
+#[test]
+fn color_bands_and_value_follow_each_other() {
+    let data = tempfile::tempdir().unwrap();
+    let mut app = window(data.path());
+    click(&mut app, "Identify parts");
+    click(&mut app, "Band 3: Orange");
+    assert!(app.query_by_label("47 kΩ ±5%").is_some());
+    type_into(&mut app, "Value", "220");
+    assert!(app.query_by_label("220 Ω ±5%").is_some());
+}
+
+/// Also fails if a label uses a character that the app's fonts don't have.
+#[test]
+fn every_calculator_can_be_shown() {
+    let data = tempfile::tempdir().unwrap();
+    let mut app = window(data.path());
+    click(&mut app, "Calculators");
+    for calculator in ehelper::calculators::ALL {
+        click(&mut app, calculator.name);
+        assert!(app.query_by_label(calculator.summary).is_some());
+    }
+}
