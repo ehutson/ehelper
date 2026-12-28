@@ -187,6 +187,11 @@ pub fn to_strokes(spec: &TextSpec) -> TextStrokes {
     layout::layout(spec)
 }
 
+/// The room that the longest line of `spec` takes up, spaces included.
+pub fn text_width(spec: &TextSpec) -> f64 {
+    layout::text_width(spec)
+}
+
 /// A decoded NewStroke glyph in font units (1 unit = cap height / 21).
 ///
 /// x grows right from the glyph origin, y grows down; the baseline is at

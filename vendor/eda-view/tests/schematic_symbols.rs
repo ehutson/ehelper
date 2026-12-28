@@ -90,8 +90,11 @@ fn repeated_hierarchy_uses_instance_reference_and_unit_for_fields_and_geometry()
         prop(&groups[0].props, "page"),
         prop(&groups[1].props, "page")
     );
-    for (reference, unit, radius, pin) in [("U11", "1", 2.0, "1"), ("U22", "2", 3.0, "2")] {
-        let group = groups.iter().find(|g| g.label == reference).unwrap();
+    for (reference, shown, unit, radius, pin) in [
+        ("U11", "U11A", "1", 2.0, "1"),
+        ("U22", "U22B", "2", 3.0, "2"),
+    ] {
+        let group = groups.iter().find(|g| g.label == shown).unwrap();
         assert_eq!(prop(&group.props, "reference"), Some(reference));
         assert_eq!(prop(&group.props, "unit"), Some(unit));
         assert_eq!(radii(&scene, group.id), [1.0, radius]);
@@ -101,7 +104,7 @@ fn repeated_hierarchy_uses_instance_reference_and_unit_for_fields_and_geometry()
             .filter(|i| i.group == Some(group.id) && i.role == Role::Field)
             .collect();
         assert_eq!(fields.len(), 1);
-        assert_eq!(prop(&fields[0].props, "text"), Some(reference));
+        assert_eq!(prop(&fields[0].props, "text"), Some(shown));
         assert!(matches!(&fields[0].prim, Prim::Strokes { strokes, .. } if !strokes.is_empty()));
         let numbers: Vec<_> = scene
             .items
@@ -211,10 +214,9 @@ fn hidden_label_effects_suppress_text_without_losing_connectivity_names() {
                 .collect();
             assert_eq!(labels, ["VISIBLE"], "{tag} {hidden}");
             let wire = scene.items.iter().find(|i| i.role == Role::Wire).unwrap();
-            assert!(scene
-                .nets
-                .iter()
-                .any(|net| Some(net.id) == wire.net && net.name == "SECRET"));
+            assert!(scene.nets.iter().any(
+                |net| Some(net.id) == wire.net && net.name.trim_start_matches('/') == "SECRET"
+            ));
         }
     }
 }

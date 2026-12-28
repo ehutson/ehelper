@@ -1,0 +1,1946 @@
+(export
+	(version "E")
+	(design
+		(source "/kicad/pedal/pedal.kicad_sch")
+		(date "2026-12-28T19:24:11")
+		(tool "Eeschema 10.0.9")
+		(textvar
+			(name "BOARD") "PEDAL-01")
+		(sheet
+			(number "1")
+			(name "/")
+			(tstamps "/")
+			(title_block
+				(title "Clean boost")
+				(company "ehelper")
+				(rev "1")
+				(date "2026-12-28")
+				(source "pedal.kicad_sch")
+				(comment
+					(number "1")
+					(value "Test drawing: PEDAL-01")
+				)
+				(comment
+					(number "2")
+					(value "")
+				)
+				(comment
+					(number "3")
+					(value "")
+				)
+				(comment
+					(number "4")
+					(value "")
+				)
+				(comment
+					(number "5")
+					(value "")
+				)
+				(comment
+					(number "6")
+					(value "")
+				)
+				(comment
+					(number "7")
+					(value "")
+				)
+				(comment
+					(number "8")
+					(value "")
+				)
+				(comment
+					(number "9")
+					(value "")
+				)
+			)
+		)
+		(sheet
+			(number "2")
+			(name "/Output stage/")
+			(tstamps "/b7e4d8a2-3c1f-4f6d-9e55-7a9d1c2b3f02/")
+			(title_block
+				(title "Clean boost, output")
+				(company "ehelper")
+				(rev "1")
+				(date "2026-12-28")
+				(source "output.kicad_sch")
+				(comment
+					(number "1")
+					(value "Test drawing: PEDAL-01")
+				)
+				(comment
+					(number "2")
+					(value "")
+				)
+				(comment
+					(number "3")
+					(value "")
+				)
+				(comment
+					(number "4")
+					(value "")
+				)
+				(comment
+					(number "5")
+					(value "")
+				)
+				(comment
+					(number "6")
+					(value "")
+				)
+				(comment
+					(number "7")
+					(value "")
+				)
+				(comment
+					(number "8")
+					(value "")
+				)
+				(comment
+					(number "9")
+					(value "")
+				)
+			)
+		)
+	)
+	(components
+		(comp
+			(ref "C1")
+			(value "22n")
+			(footprint "Capacitor_THT:C_Rect_L7.2mm")
+			(fields
+				(field
+					(name "Tolerance") "5%")
+				(field
+					(name "Footprint") "Capacitor_THT:C_Rect_L7.2mm")
+				(field
+					(name "Datasheet")
+				)
+				(field
+					(name "Description")
+				)
+			)
+			(libsource
+				(lib "Pedal")
+				(part "C")
+				(description "")
+			)
+			(property
+				(name "Tolerance")
+				(value "5%")
+			)
+			(property
+				(name "Sheetname")
+				(value "pedal")
+			)
+			(property
+				(name "Sheetfile")
+				(value "pedal.kicad_sch")
+			)
+			(sheetpath
+				(names "/")
+				(tstamps "/")
+			)
+			(tstamps "36f675cc-81e7-4ef5-a8e2-5d940ed90475")
+			(units
+				(unit
+					(name "A")
+					(pins
+						(pin
+							(num "1")
+						)
+						(pin
+							(num "2")
+						)
+					)
+				)
+			)
+		)
+		(comp
+			(ref "C2")
+			(value "4u7")
+			(fields
+				(field
+					(name "Footprint")
+				)
+				(field
+					(name "Datasheet")
+				)
+				(field
+					(name "Description")
+				)
+			)
+			(libsource
+				(lib "Pedal")
+				(part "C_Polarized")
+				(description "")
+			)
+			(property
+				(name "Sheetname")
+				(value "pedal")
+			)
+			(property
+				(name "Sheetfile")
+				(value "pedal.kicad_sch")
+			)
+			(sheetpath
+				(names "/")
+				(tstamps "/")
+			)
+			(tstamps "9be4bcfc-49b6-4a08-b2e6-cc3ababced20")
+			(units
+				(unit
+					(name "A")
+					(pins
+						(pin
+							(num "1")
+						)
+						(pin
+							(num "2")
+						)
+					)
+				)
+			)
+		)
+		(comp
+			(ref "C4")
+			(value "10u")
+			(fields
+				(field
+					(name "Footprint")
+				)
+				(field
+					(name "Datasheet")
+				)
+				(field
+					(name "Description")
+				)
+			)
+			(libsource
+				(lib "Pedal")
+				(part "C_Polarized")
+				(description "")
+			)
+			(property
+				(name "Sheetname")
+				(value "pedal")
+			)
+			(property
+				(name "Sheetfile")
+				(value "pedal.kicad_sch")
+			)
+			(sheetpath
+				(names "/")
+				(tstamps "/")
+			)
+			(tstamps "dbf4a8b2-b0c4-412d-a020-3626f3fe39c0")
+			(units
+				(unit
+					(name "A")
+					(pins
+						(pin
+							(num "1")
+						)
+						(pin
+							(num "2")
+						)
+					)
+				)
+			)
+		)
+		(comp
+			(ref "C5")
+			(value "47p")
+			(fields
+				(field
+					(name "Footprint")
+				)
+				(field
+					(name "Datasheet")
+				)
+				(field
+					(name "Description")
+				)
+			)
+			(libsource
+				(lib "Pedal")
+				(part "C")
+				(description "")
+			)
+			(property
+				(name "Sheetname")
+				(value "pedal")
+			)
+			(property
+				(name "Sheetfile")
+				(value "pedal.kicad_sch")
+			)
+			(property
+				(name "dnp")
+			)
+			(sheetpath
+				(names "/")
+				(tstamps "/")
+			)
+			(tstamps "6bf46c69-7d2c-4f82-aeea-cbe226e87555")
+			(units
+				(unit
+					(name "A")
+					(pins
+						(pin
+							(num "1")
+						)
+						(pin
+							(num "2")
+						)
+					)
+				)
+			)
+		)
+		(comp
+			(ref "J1")
+			(value "Input")
+			(footprint "Connector_Audio:Jack_6.35mm")
+			(fields
+				(field
+					(name "Footprint") "Connector_Audio:Jack_6.35mm")
+				(field
+					(name "Datasheet")
+				)
+				(field
+					(name "Description")
+				)
+			)
+			(libsource
+				(lib "Pedal")
+				(part "Jack")
+				(description "")
+			)
+			(property
+				(name "Sheetname")
+				(value "pedal")
+			)
+			(property
+				(name "Sheetfile")
+				(value "pedal.kicad_sch")
+			)
+			(sheetpath
+				(names "/")
+				(tstamps "/")
+			)
+			(tstamps "6513270e-269e-4d37-b2a7-4de452e6b438")
+			(units
+				(unit
+					(name "A")
+					(pins
+						(pin
+							(num "T")
+						)
+						(pin
+							(num "S")
+						)
+					)
+				)
+			)
+		)
+		(comp
+			(ref "J2")
+			(value "Output")
+			(fields
+				(field
+					(name "Footprint")
+				)
+				(field
+					(name "Datasheet")
+				)
+				(field
+					(name "Description")
+				)
+			)
+			(libsource
+				(lib "Pedal")
+				(part "Jack")
+				(description "")
+			)
+			(property
+				(name "Sheetname")
+				(value "pedal")
+			)
+			(property
+				(name "Sheetfile")
+				(value "pedal.kicad_sch")
+			)
+			(sheetpath
+				(names "/")
+				(tstamps "/")
+			)
+			(tstamps "7a86f7a2-43c7-4b9a-bd87-a86557b6fb7e")
+			(units
+				(unit
+					(name "A")
+					(pins
+						(pin
+							(num "T")
+						)
+						(pin
+							(num "S")
+						)
+					)
+				)
+			)
+		)
+		(comp
+			(ref "R1")
+			(value "1M")
+			(footprint "Resistor_THT:R_Axial")
+			(fields
+				(field
+					(name "Footprint") "Resistor_THT:R_Axial")
+				(field
+					(name "Datasheet")
+				)
+				(field
+					(name "Description")
+				)
+			)
+			(libsource
+				(lib "Pedal")
+				(part "R")
+				(description "")
+			)
+			(property
+				(name "Sheetname")
+				(value "pedal")
+			)
+			(property
+				(name "Sheetfile")
+				(value "pedal.kicad_sch")
+			)
+			(sheetpath
+				(names "/")
+				(tstamps "/")
+			)
+			(tstamps "18f135d2-5f55-4203-b018-50c5a38fd547")
+			(units
+				(unit
+					(name "A")
+					(pins
+						(pin
+							(num "1")
+						)
+						(pin
+							(num "2")
+						)
+					)
+				)
+			)
+		)
+		(comp
+			(ref "R2")
+			(value "100k")
+			(fields
+				(field
+					(name "Footprint")
+				)
+				(field
+					(name "Datasheet")
+				)
+				(field
+					(name "Description")
+				)
+			)
+			(libsource
+				(lib "Pedal")
+				(part "R")
+				(description "")
+			)
+			(property
+				(name "Sheetname")
+				(value "pedal")
+			)
+			(property
+				(name "Sheetfile")
+				(value "pedal.kicad_sch")
+			)
+			(sheetpath
+				(names "/")
+				(tstamps "/")
+			)
+			(tstamps "c6f87718-6d76-407e-881e-d162ae2eb154")
+			(units
+				(unit
+					(name "A")
+					(pins
+						(pin
+							(num "1")
+						)
+						(pin
+							(num "2")
+						)
+					)
+				)
+			)
+		)
+		(comp
+			(ref "R3")
+			(value "4k7")
+			(fields
+				(field
+					(name "Footprint")
+				)
+				(field
+					(name "Datasheet")
+				)
+				(field
+					(name "Description")
+				)
+			)
+			(libsource
+				(lib "Pedal")
+				(part "R")
+				(description "")
+			)
+			(property
+				(name "Sheetname")
+				(value "pedal")
+			)
+			(property
+				(name "Sheetfile")
+				(value "pedal.kicad_sch")
+			)
+			(sheetpath
+				(names "/")
+				(tstamps "/")
+			)
+			(tstamps "c7a2ea20-b2f1-4c94-ae05-319acb5c7427")
+			(units
+				(unit
+					(name "A")
+					(pins
+						(pin
+							(num "1")
+						)
+						(pin
+							(num "2")
+						)
+					)
+				)
+			)
+		)
+		(comp
+			(ref "R4")
+			(value "10k")
+			(fields
+				(field
+					(name "Footprint")
+				)
+				(field
+					(name "Datasheet")
+				)
+				(field
+					(name "Description")
+				)
+			)
+			(libsource
+				(lib "Pedal")
+				(part "R")
+				(description "")
+			)
+			(property
+				(name "Sheetname")
+				(value "pedal")
+			)
+			(property
+				(name "Sheetfile")
+				(value "pedal.kicad_sch")
+			)
+			(sheetpath
+				(names "/")
+				(tstamps "/")
+			)
+			(tstamps "b774eb52-48db-40af-b215-8370d269a9a5")
+			(units
+				(unit
+					(name "A")
+					(pins
+						(pin
+							(num "1")
+						)
+						(pin
+							(num "2")
+						)
+					)
+				)
+			)
+		)
+		(comp
+			(ref "R5")
+			(value "10k")
+			(fields
+				(field
+					(name "Footprint")
+				)
+				(field
+					(name "Datasheet")
+				)
+				(field
+					(name "Description")
+				)
+			)
+			(libsource
+				(lib "Pedal")
+				(part "R")
+				(description "")
+			)
+			(property
+				(name "Sheetname")
+				(value "pedal")
+			)
+			(property
+				(name "Sheetfile")
+				(value "pedal.kicad_sch")
+			)
+			(sheetpath
+				(names "/")
+				(tstamps "/")
+			)
+			(tstamps "7e62aa0a-1df9-4d78-9c65-39382b0537e6")
+			(units
+				(unit
+					(name "A")
+					(pins
+						(pin
+							(num "1")
+						)
+						(pin
+							(num "2")
+						)
+					)
+				)
+			)
+		)
+		(comp
+			(ref "U1")
+			(value "TL072")
+			(footprint "Package_DIP:DIP-8")
+			(fields
+				(field
+					(name "Footprint") "Package_DIP:DIP-8")
+				(field
+					(name "Datasheet")
+				)
+				(field
+					(name "Description")
+				)
+			)
+			(libsource
+				(lib "Pedal")
+				(part "OpAmp_Dual")
+				(description "")
+			)
+			(property
+				(name "Sheetname")
+				(value "pedal")
+			)
+			(property
+				(name "Sheetfile")
+				(value "pedal.kicad_sch")
+			)
+			(sheetpath
+				(names "/")
+				(tstamps "/")
+			)
+			(tstamps "90c192cf-d3ac-44af-8f21-ddb66cad4a26" "64e50cad-6623-4a04-a5e7-e4236472f1a3"
+				"230d977e-e225-4159-8720-771f8ca81811"
+			)
+			(units
+				(unit
+					(name "A")
+					(pins
+						(pin
+							(num "3")
+						)
+						(pin
+							(num "2")
+						)
+						(pin
+							(num "1")
+						)
+					)
+				)
+				(unit
+					(name "B")
+					(pins
+						(pin
+							(num "5")
+						)
+						(pin
+							(num "6")
+						)
+						(pin
+							(num "7")
+						)
+					)
+				)
+				(unit
+					(name "C")
+					(pins
+						(pin
+							(num "8")
+						)
+						(pin
+							(num "4")
+						)
+					)
+				)
+			)
+		)
+		(comp
+			(ref "C6")
+			(value "1u")
+			(fields
+				(field
+					(name "Footprint")
+				)
+				(field
+					(name "Datasheet")
+				)
+				(field
+					(name "Description")
+				)
+			)
+			(libsource
+				(lib "Pedal")
+				(part "C")
+				(description "")
+			)
+			(property
+				(name "Sheetname")
+				(value "Output stage")
+			)
+			(property
+				(name "Sheetfile")
+				(value "output.kicad_sch")
+			)
+			(sheetpath
+				(names "/Output stage/")
+				(tstamps "/b7e4d8a2-3c1f-4f6d-9e55-7a9d1c2b3f02/")
+			)
+			(tstamps "40cbacd0-249a-4584-9dbe-3023a906922f")
+			(units
+				(unit
+					(name "A")
+					(pins
+						(pin
+							(num "1")
+						)
+						(pin
+							(num "2")
+						)
+					)
+				)
+			)
+		)
+		(comp
+			(ref "C7")
+			(value "10u")
+			(fields
+				(field
+					(name "Footprint")
+				)
+				(field
+					(name "Datasheet")
+				)
+				(field
+					(name "Description")
+				)
+			)
+			(libsource
+				(lib "Pedal")
+				(part "C_Polarized")
+				(description "")
+			)
+			(property
+				(name "Sheetname")
+				(value "Output stage")
+			)
+			(property
+				(name "Sheetfile")
+				(value "output.kicad_sch")
+			)
+			(sheetpath
+				(names "/Output stage/")
+				(tstamps "/b7e4d8a2-3c1f-4f6d-9e55-7a9d1c2b3f02/")
+			)
+			(tstamps "83c8cb28-eb4e-42e3-895e-8b6b263cfa5e")
+			(units
+				(unit
+					(name "A")
+					(pins
+						(pin
+							(num "1")
+						)
+						(pin
+							(num "2")
+						)
+					)
+				)
+			)
+		)
+		(comp
+			(ref "D1")
+			(value "Red")
+			(fields
+				(field
+					(name "Footprint")
+				)
+				(field
+					(name "Datasheet")
+				)
+				(field
+					(name "Description")
+				)
+			)
+			(libsource
+				(lib "Pedal")
+				(part "LED")
+				(description "")
+			)
+			(property
+				(name "Sheetname")
+				(value "Output stage")
+			)
+			(property
+				(name "Sheetfile")
+				(value "output.kicad_sch")
+			)
+			(sheetpath
+				(names "/Output stage/")
+				(tstamps "/b7e4d8a2-3c1f-4f6d-9e55-7a9d1c2b3f02/")
+			)
+			(tstamps "1579da0a-61b2-480c-95d8-5e8d00460d69")
+			(units
+				(unit
+					(name "A")
+					(pins
+						(pin
+							(num "1")
+						)
+						(pin
+							(num "2")
+						)
+					)
+				)
+			)
+		)
+		(comp
+			(ref "Q1")
+			(value "2N3904")
+			(fields
+				(field
+					(name "Footprint")
+				)
+				(field
+					(name "Datasheet")
+				)
+				(field
+					(name "Description")
+				)
+			)
+			(libsource
+				(lib "Pedal")
+				(part "NPN")
+				(description "")
+			)
+			(property
+				(name "Sheetname")
+				(value "Output stage")
+			)
+			(property
+				(name "Sheetfile")
+				(value "output.kicad_sch")
+			)
+			(sheetpath
+				(names "/Output stage/")
+				(tstamps "/b7e4d8a2-3c1f-4f6d-9e55-7a9d1c2b3f02/")
+			)
+			(tstamps "29acf1a5-7cbd-4f5a-a28a-f60465f42986")
+			(units
+				(unit
+					(name "A")
+					(pins
+						(pin
+							(num "2")
+						)
+						(pin
+							(num "3")
+						)
+						(pin
+							(num "1")
+						)
+					)
+				)
+			)
+		)
+		(comp
+			(ref "Q2")
+			(value "2N3906")
+			(fields
+				(field
+					(name "Footprint")
+				)
+				(field
+					(name "Datasheet")
+				)
+				(field
+					(name "Description")
+				)
+			)
+			(libsource
+				(lib "Pedal")
+				(part "NPN")
+				(description "")
+			)
+			(property
+				(name "Sheetname")
+				(value "Output stage")
+			)
+			(property
+				(name "Sheetfile")
+				(value "output.kicad_sch")
+			)
+			(property
+				(name "dnp")
+			)
+			(sheetpath
+				(names "/Output stage/")
+				(tstamps "/b7e4d8a2-3c1f-4f6d-9e55-7a9d1c2b3f02/")
+			)
+			(tstamps "044f1574-f037-4fc6-84d8-2a531289bafa")
+			(units
+				(unit
+					(name "A")
+					(pins
+						(pin
+							(num "2")
+						)
+						(pin
+							(num "3")
+						)
+						(pin
+							(num "1")
+						)
+					)
+				)
+			)
+		)
+		(comp
+			(ref "Q3")
+			(value "BC549")
+			(fields
+				(field
+					(name "Footprint")
+				)
+				(field
+					(name "Datasheet")
+				)
+				(field
+					(name "Description")
+				)
+			)
+			(libsource
+				(lib "Pedal")
+				(part "NPN")
+				(description "")
+			)
+			(property
+				(name "Sheetname")
+				(value "Output stage")
+			)
+			(property
+				(name "Sheetfile")
+				(value "output.kicad_sch")
+			)
+			(sheetpath
+				(names "/Output stage/")
+				(tstamps "/b7e4d8a2-3c1f-4f6d-9e55-7a9d1c2b3f02/")
+			)
+			(tstamps "fe8ad4a1-56d2-468c-82f4-b342742a8063")
+			(units
+				(unit
+					(name "A")
+					(pins
+						(pin
+							(num "2")
+						)
+						(pin
+							(num "3")
+						)
+						(pin
+							(num "1")
+						)
+					)
+				)
+			)
+		)
+		(comp
+			(ref "Q4")
+			(value "BC549")
+			(fields
+				(field
+					(name "Footprint")
+				)
+				(field
+					(name "Datasheet")
+				)
+				(field
+					(name "Description")
+				)
+			)
+			(libsource
+				(lib "Pedal")
+				(part "NPN")
+				(description "")
+			)
+			(property
+				(name "Sheetname")
+				(value "Output stage")
+			)
+			(property
+				(name "Sheetfile")
+				(value "output.kicad_sch")
+			)
+			(sheetpath
+				(names "/Output stage/")
+				(tstamps "/b7e4d8a2-3c1f-4f6d-9e55-7a9d1c2b3f02/")
+			)
+			(tstamps "430b91ed-2954-4a5c-b81e-54dd1c0502c6")
+			(units
+				(unit
+					(name "A")
+					(pins
+						(pin
+							(num "2")
+						)
+						(pin
+							(num "3")
+						)
+						(pin
+							(num "1")
+						)
+					)
+				)
+			)
+		)
+		(comp
+			(ref "R6")
+			(value "470k")
+			(fields
+				(field
+					(name "Footprint")
+				)
+				(field
+					(name "Datasheet")
+				)
+				(field
+					(name "Description")
+				)
+			)
+			(libsource
+				(lib "Pedal")
+				(part "R")
+				(description "")
+			)
+			(property
+				(name "Sheetname")
+				(value "Output stage")
+			)
+			(property
+				(name "Sheetfile")
+				(value "output.kicad_sch")
+			)
+			(sheetpath
+				(names "/Output stage/")
+				(tstamps "/b7e4d8a2-3c1f-4f6d-9e55-7a9d1c2b3f02/")
+			)
+			(tstamps "179a071e-518a-4452-9b4b-1b75321c5296")
+			(units
+				(unit
+					(name "A")
+					(pins
+						(pin
+							(num "1")
+						)
+						(pin
+							(num "2")
+						)
+					)
+				)
+			)
+		)
+		(comp
+			(ref "R7")
+			(value "10k")
+			(fields
+				(field
+					(name "Footprint")
+				)
+				(field
+					(name "Datasheet")
+				)
+				(field
+					(name "Description")
+				)
+			)
+			(libsource
+				(lib "Pedal")
+				(part "R")
+				(description "")
+			)
+			(property
+				(name "Sheetname")
+				(value "Output stage")
+			)
+			(property
+				(name "Sheetfile")
+				(value "output.kicad_sch")
+			)
+			(sheetpath
+				(names "/Output stage/")
+				(tstamps "/b7e4d8a2-3c1f-4f6d-9e55-7a9d1c2b3f02/")
+			)
+			(tstamps "459c945c-43fc-4527-9585-0a031ad2d5f1")
+			(units
+				(unit
+					(name "A")
+					(pins
+						(pin
+							(num "1")
+						)
+						(pin
+							(num "2")
+						)
+					)
+				)
+			)
+		)
+		(comp
+			(ref "U2")
+			(value "4013")
+			(fields
+				(field
+					(name "Footprint")
+				)
+				(field
+					(name "Datasheet")
+				)
+				(field
+					(name "Description")
+				)
+			)
+			(libsource
+				(lib "Pedal")
+				(part "Logic")
+				(description "")
+			)
+			(property
+				(name "Sheetname")
+				(value "Output stage")
+			)
+			(property
+				(name "Sheetfile")
+				(value "output.kicad_sch")
+			)
+			(sheetpath
+				(names "/Output stage/")
+				(tstamps "/b7e4d8a2-3c1f-4f6d-9e55-7a9d1c2b3f02/")
+			)
+			(tstamps "3ac4da9a-fb81-4921-b716-1c16b00fd7bb")
+			(units
+				(unit
+					(name "A")
+					(pins
+						(pin
+							(num "1")
+						)
+						(pin
+							(num "2")
+						)
+						(pin
+							(num "3")
+						)
+						(pin
+							(num "6")
+						)
+						(pin
+							(num "4")
+						)
+						(pin
+							(num "5")
+						)
+					)
+				)
+			)
+		)
+	)
+	(groups)
+	(variants)
+	(libparts
+		(libpart
+			(lib "Pedal")
+			(part "C")
+			(fields
+				(field
+					(name "Reference") "C")
+				(field
+					(name "Value") "C")
+				(field
+					(name "Footprint")
+				)
+				(field
+					(name "Datasheet")
+				)
+				(field
+					(name "Description")
+				)
+			)
+			(pins
+				(pin
+					(num "1")
+					(name "")
+					(type "passive")
+				)
+				(pin
+					(num "2")
+					(name "")
+					(type "passive")
+				)
+			)
+		)
+		(libpart
+			(lib "Pedal")
+			(part "C_Polarized")
+			(fields
+				(field
+					(name "Reference") "C")
+				(field
+					(name "Value") "C_Polarized")
+				(field
+					(name "Footprint")
+				)
+				(field
+					(name "Datasheet")
+				)
+				(field
+					(name "Description")
+				)
+			)
+			(pins
+				(pin
+					(num "1")
+					(name "")
+					(type "passive")
+				)
+				(pin
+					(num "2")
+					(name "")
+					(type "passive")
+				)
+			)
+		)
+		(libpart
+			(lib "Pedal")
+			(part "Jack")
+			(fields
+				(field
+					(name "Reference") "J")
+				(field
+					(name "Value") "Jack")
+				(field
+					(name "Footprint")
+				)
+				(field
+					(name "Datasheet")
+				)
+				(field
+					(name "Description")
+				)
+			)
+			(pins
+				(pin
+					(num "S")
+					(name "Sleeve")
+					(type "passive")
+				)
+				(pin
+					(num "T")
+					(name "Tip")
+					(type "passive")
+				)
+			)
+		)
+		(libpart
+			(lib "Pedal")
+			(part "LED")
+			(fields
+				(field
+					(name "Reference") "D")
+				(field
+					(name "Value") "LED")
+				(field
+					(name "Footprint")
+				)
+				(field
+					(name "Datasheet")
+				)
+				(field
+					(name "Description")
+				)
+			)
+			(pins
+				(pin
+					(num "1")
+					(name "K")
+					(type "passive")
+				)
+				(pin
+					(num "2")
+					(name "A")
+					(type "passive")
+				)
+			)
+		)
+		(libpart
+			(lib "Pedal")
+			(part "Logic")
+			(fields
+				(field
+					(name "Reference") "U")
+				(field
+					(name "Value") "Logic")
+				(field
+					(name "Footprint")
+				)
+				(field
+					(name "Datasheet")
+				)
+				(field
+					(name "Description")
+				)
+			)
+			(pins
+				(pin
+					(num "1")
+					(name "~{RST}")
+					(type "input")
+				)
+				(pin
+					(num "2")
+					(name "CLK")
+					(type "input")
+				)
+				(pin
+					(num "3")
+					(name "NC")
+					(type "no_connect")
+				)
+				(pin
+					(num "4")
+					(name "Q_{0}")
+					(type "output")
+				)
+				(pin
+					(num "5")
+					(name "Q1")
+					(type "tri_state")
+				)
+				(pin
+					(num "6")
+					(name "EN")
+					(type "input")
+				)
+			)
+		)
+		(libpart
+			(lib "Pedal")
+			(part "NPN")
+			(fields
+				(field
+					(name "Reference") "Q")
+				(field
+					(name "Value") "NPN")
+				(field
+					(name "Footprint")
+				)
+				(field
+					(name "Datasheet")
+				)
+				(field
+					(name "Description")
+				)
+			)
+			(pins
+				(pin
+					(num "1")
+					(name "E")
+					(type "passive")
+				)
+				(pin
+					(num "2")
+					(name "B")
+					(type "input")
+				)
+				(pin
+					(num "3")
+					(name "C")
+					(type "passive")
+				)
+			)
+		)
+		(libpart
+			(lib "Pedal")
+			(part "OpAmp_Dual")
+			(fields
+				(field
+					(name "Reference") "U")
+				(field
+					(name "Value") "OpAmp_Dual")
+				(field
+					(name "Footprint")
+				)
+				(field
+					(name "Datasheet")
+				)
+				(field
+					(name "Description")
+				)
+			)
+			(pins
+				(pin
+					(num "1")
+					(name "")
+					(type "output")
+				)
+				(pin
+					(num "2")
+					(name "-")
+					(type "input")
+				)
+				(pin
+					(num "3")
+					(name "+")
+					(type "input")
+				)
+				(pin
+					(num "4")
+					(name "V-")
+					(type "power_in")
+				)
+				(pin
+					(num "5")
+					(name "+")
+					(type "input")
+				)
+				(pin
+					(num "6")
+					(name "-")
+					(type "input")
+				)
+				(pin
+					(num "7")
+					(name "")
+					(type "output")
+				)
+				(pin
+					(num "8")
+					(name "V+")
+					(type "power_in")
+				)
+			)
+		)
+		(libpart
+			(lib "Pedal")
+			(part "R")
+			(fields
+				(field
+					(name "Reference") "R")
+				(field
+					(name "Value") "R")
+				(field
+					(name "Footprint")
+				)
+				(field
+					(name "Datasheet")
+				)
+				(field
+					(name "Description")
+				)
+			)
+			(pins
+				(pin
+					(num "1")
+					(name "")
+					(type "passive")
+				)
+				(pin
+					(num "2")
+					(name "")
+					(type "passive")
+				)
+			)
+		)
+	)
+	(libraries)
+	(nets
+		(net
+			(code "1")
+			(name "+9V")
+			(class "Default")
+			(node
+				(ref "Q1")
+				(pin "3")
+				(pinfunction "C_3")
+				(pintype "passive")
+			)
+			(node
+				(ref "R4")
+				(pin "1")
+				(pintype "passive")
+			)
+			(node
+				(ref "R6")
+				(pin "1")
+				(pintype "passive")
+			)
+			(node
+				(ref "U1")
+				(pin "8")
+				(pinfunction "V+_8")
+				(pintype "power_in")
+			)
+		)
+		(net
+			(code "2")
+			(name "/BOOST")
+			(class "Default")
+			(node
+				(ref "C5")
+				(pin "1")
+				(pintype "passive")
+			)
+			(node
+				(ref "C6")
+				(pin "2")
+				(pintype "passive")
+			)
+			(node
+				(ref "R2")
+				(pin "2")
+				(pintype "passive")
+			)
+			(node
+				(ref "U1")
+				(pin "1")
+				(pintype "output")
+			)
+		)
+		(net
+			(code "3")
+			(name "/LED0")
+			(class "Default")
+			(node
+				(ref "U2")
+				(pin "4")
+				(pinfunction "Q_{0}_4")
+				(pintype "output+no_connect")
+			)
+		)
+		(net
+			(code "4")
+			(name "/LED1")
+			(class "Default")
+			(node
+				(ref "U2")
+				(pin "5")
+				(pinfunction "Q1_5")
+				(pintype "tri_state+no_connect")
+			)
+		)
+		(net
+			(code "6")
+			(name "/Output stage/OUT")
+			(class "Audio,Default")
+			(node
+				(ref "C7")
+				(pin "2")
+				(pintype "passive")
+			)
+			(node
+				(ref "J2")
+				(pin "T")
+				(pinfunction "Tip_T")
+				(pintype "passive")
+			)
+		)
+		(net
+			(code "7")
+			(name "CLOCK")
+			(class "Default")
+			(node
+				(ref "U2")
+				(pin "2")
+				(pinfunction "CLK_2")
+				(pintype "input")
+			)
+		)
+		(net
+			(code "8")
+			(name "GND")
+			(class "Default")
+			(node
+				(ref "C2")
+				(pin "2")
+				(pintype "passive")
+			)
+			(node
+				(ref "C4")
+				(pin "2")
+				(pintype "passive")
+			)
+			(node
+				(ref "D1")
+				(pin "1")
+				(pinfunction "K_1")
+				(pintype "passive")
+			)
+			(node
+				(ref "J1")
+				(pin "S")
+				(pinfunction "Sleeve_S")
+				(pintype "passive")
+			)
+			(node
+				(ref "J2")
+				(pin "S")
+				(pinfunction "Sleeve_S")
+				(pintype "passive")
+			)
+			(node
+				(ref "R5")
+				(pin "1")
+				(pintype "passive")
+			)
+			(node
+				(ref "R7")
+				(pin "2")
+				(pintype "passive")
+			)
+			(node
+				(ref "U1")
+				(pin "4")
+				(pinfunction "V-_4")
+				(pintype "power_in")
+			)
+		)
+		(net
+			(code "9")
+			(name "Net-(C2-Pad1)")
+			(class "Default")
+			(node
+				(ref "C2")
+				(pin "1")
+				(pintype "passive")
+			)
+			(node
+				(ref "R3")
+				(pin "1")
+				(pintype "passive")
+			)
+		)
+		(net
+			(code "10")
+			(name "Net-(D1-A)")
+			(class "Default")
+			(node
+				(ref "D1")
+				(pin "2")
+				(pinfunction "A_2")
+				(pintype "passive")
+			)
+			(node
+				(ref "U2")
+				(pin "6")
+				(pinfunction "EN_6")
+				(pintype "input")
+			)
+		)
+		(net
+			(code "11")
+			(name "Net-(J1-Tip)")
+			(class "Default")
+			(node
+				(ref "C1")
+				(pin "1")
+				(pintype "passive")
+			)
+			(node
+				(ref "J1")
+				(pin "T")
+				(pinfunction "Tip_T")
+				(pintype "passive")
+			)
+		)
+		(net
+			(code "12")
+			(name "Net-(Q1-B)")
+			(class "Default")
+			(node
+				(ref "C6")
+				(pin "1")
+				(pintype "passive")
+			)
+			(node
+				(ref "Q1")
+				(pin "2")
+				(pinfunction "B_2")
+				(pintype "input")
+			)
+			(node
+				(ref "R6")
+				(pin "2")
+				(pintype "passive")
+			)
+		)
+		(net
+			(code "13")
+			(name "Net-(Q1-E)")
+			(class "Default")
+			(node
+				(ref "C7")
+				(pin "1")
+				(pintype "passive")
+			)
+			(node
+				(ref "Q1")
+				(pin "1")
+				(pinfunction "E_1")
+				(pintype "passive")
+			)
+			(node
+				(ref "R7")
+				(pin "1")
+				(pintype "passive")
+			)
+		)
+		(net
+			(code "14")
+			(name "Net-(U1A-+)")
+			(class "Default")
+			(node
+				(ref "C1")
+				(pin "2")
+				(pintype "passive")
+			)
+			(node
+				(ref "R1")
+				(pin "1")
+				(pintype "passive")
+			)
+			(node
+				(ref "U1")
+				(pin "3")
+				(pinfunction "+_3")
+				(pintype "input")
+			)
+		)
+		(net
+			(code "15")
+			(name "Net-(U1A--)")
+			(class "Default")
+			(node
+				(ref "C5")
+				(pin "2")
+				(pintype "passive")
+			)
+			(node
+				(ref "R2")
+				(pin "1")
+				(pintype "passive")
+			)
+			(node
+				(ref "R3")
+				(pin "2")
+				(pintype "passive")
+			)
+			(node
+				(ref "U1")
+				(pin "2")
+				(pinfunction "-_2")
+				(pintype "input")
+			)
+		)
+		(net
+			(code "16")
+			(name "Net-(U1B-+)")
+			(class "Default")
+			(node
+				(ref "C4")
+				(pin "1")
+				(pintype "passive")
+			)
+			(node
+				(ref "R4")
+				(pin "2")
+				(pintype "passive")
+			)
+			(node
+				(ref "R5")
+				(pin "2")
+				(pintype "passive")
+			)
+			(node
+				(ref "U1")
+				(pin "5")
+				(pinfunction "+_5")
+				(pintype "input")
+			)
+		)
+		(net
+			(code "17")
+			(name "VREF")
+			(class "Default")
+			(node
+				(ref "R1")
+				(pin "2")
+				(pintype "passive")
+			)
+			(node
+				(ref "U1")
+				(pin "6")
+				(pinfunction "-_6")
+				(pintype "input")
+			)
+			(node
+				(ref "U1")
+				(pin "7")
+				(pintype "output")
+			)
+			(node
+				(ref "U2")
+				(pin "1")
+				(pinfunction "~{RST}_1")
+				(pintype "input")
+			)
+		)
+		(net
+			(code "18")
+			(name "unconnected-(Q2-B-Pad2)")
+			(class "Default")
+			(node
+				(ref "Q2")
+				(pin "2")
+				(pinfunction "B_2")
+				(pintype "input+no_connect")
+			)
+		)
+		(net
+			(code "19")
+			(name "unconnected-(Q2-C-Pad3)")
+			(class "Default")
+			(node
+				(ref "Q2")
+				(pin "3")
+				(pinfunction "C_3")
+				(pintype "passive+no_connect")
+			)
+		)
+		(net
+			(code "20")
+			(name "unconnected-(Q2-E-Pad1)")
+			(class "Default")
+			(node
+				(ref "Q2")
+				(pin "1")
+				(pinfunction "E_1")
+				(pintype "passive+no_connect")
+			)
+		)
+		(net
+			(code "21")
+			(name "unconnected-(Q3-B-Pad2)")
+			(class "Default")
+			(node
+				(ref "Q3")
+				(pin "2")
+				(pinfunction "B_2")
+				(pintype "input+no_connect")
+			)
+		)
+		(net
+			(code "22")
+			(name "unconnected-(Q3-C-Pad3)")
+			(class "Default")
+			(node
+				(ref "Q3")
+				(pin "3")
+				(pinfunction "C_3")
+				(pintype "passive+no_connect")
+			)
+		)
+		(net
+			(code "23")
+			(name "unconnected-(Q3-E-Pad1)")
+			(class "Default")
+			(node
+				(ref "Q3")
+				(pin "1")
+				(pinfunction "E_1")
+				(pintype "passive+no_connect")
+			)
+		)
+		(net
+			(code "24")
+			(name "unconnected-(Q4-B-Pad2)")
+			(class "Default")
+			(node
+				(ref "Q4")
+				(pin "2")
+				(pinfunction "B_2")
+				(pintype "input+no_connect")
+			)
+		)
+		(net
+			(code "25")
+			(name "unconnected-(Q4-C-Pad3)")
+			(class "Default")
+			(node
+				(ref "Q4")
+				(pin "3")
+				(pinfunction "C_3")
+				(pintype "passive+no_connect")
+			)
+		)
+		(net
+			(code "26")
+			(name "unconnected-(Q4-E-Pad1)")
+			(class "Default")
+			(node
+				(ref "Q4")
+				(pin "1")
+				(pinfunction "E_1")
+				(pintype "passive+no_connect")
+			)
+		)
+		(net
+			(code "27")
+			(name "unconnected-(U2-NC-Pad3)")
+			(class "Default")
+			(node
+				(ref "U2")
+				(pin "3")
+				(pinfunction "NC_3")
+				(pintype "no_connect")
+			)
+		)
+	)
+)

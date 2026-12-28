@@ -452,7 +452,6 @@ impl LibraryPin {
         let length = sexp
             .find("length")
             .and_then(|l| get_float(l, 0))
-            .filter(|&l| l != 0.0)
             .unwrap_or(2.54);
         LibraryPin {
             number: sexp

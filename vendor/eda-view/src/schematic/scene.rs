@@ -1,13 +1,17 @@
 //! Normalized schematic geometry using pastebom's canonical scene.
 
-use crate::kicad::{schema::schematic::Schematic, sexp::SExp};
+use crate::kicad::schema::{library::SymbolGraphic, schematic::Schematic};
+use crate::kicad::sexp::SExp;
+use crate::schematic::labels::{self, LabelKind, LabelStyle};
+use crate::schematic::nets::{Nets, Node, PinName};
 use crate::schematic::schematic_drawing::{self, Annotation, TitleInfo};
 use crate::schematic::symbol_graphics::{body_prims, Fill};
+use crate::schematic::text_variables::{self, Variables};
 use crate::vector::{
-    BBox, Group, GroupKind, Item, Layer, LayerKind, Net, Prim, Prop, Role, Scene, SceneKind, Side,
+    BBox, Group, GroupKind, Image, Item, Layer, LayerKind, Prim, Prop, Role, Scene, SceneKind, Side,
 };
 use anyhow::{anyhow, Context, Result};
-use std::collections::{BTreeSet, HashMap, HashSet};
+use std::collections::{HashMap, HashSet};
 
 pub(crate) fn parse_project(
     root: &str,
@@ -29,15 +33,20 @@ pub(crate) fn parse_project(
     }
     let mut builder = Builder::new();
     builder.frame_label = options.frame_label.clone();
+    builder.variables = options.variables.clone();
+    builder.labels = options.labels;
     for layer in &mut builder.scene.layers {
         layer.color = options.palette.layer_color(layer.id);
     }
     collect_page(
         &normalized,
         &root,
-        "/",
-        None,
-        None,
+        PagePath {
+            id: "/",
+            title: "/",
+            parent: None,
+            instance: None,
+        },
         &mut HashSet::new(),
         &mut builder,
     )?;
@@ -105,6 +114,7 @@ const FRAME_TEXT: u16 = 12;
 const GRAPHICS: u16 = 13;
 const NOTES: u16 = 14;
 const BUSES: u16 = 15;
+const NOT_FITTED: u16 = 16;
 
 /// Default schematic palette: the Agent Portal's Tokyo Night colours, drawn
 /// over the #1a1b26 canvas the schematic tab sets.
@@ -144,6 +154,8 @@ pub mod palette {
     pub const NOTES: Rgba = [0xa9, 0xb1, 0xd6, 255];
     /// Buses and bus entries (teal).
     pub const BUS: Rgba = [0x7d, 0xcf, 0xff, 255];
+    /// Crosses over parts that aren't fitted.
+    pub const NOT_FITTED: Rgba = [0xf7, 0x76, 0x8e, 255];
 
     /// Overridable RGBA colours; defaults match the Tokyo Night palette.
     #[derive(Clone, Debug, PartialEq, Eq)]
@@ -164,6 +176,7 @@ pub mod palette {
         pub graphics: Rgba,
         pub notes: Rgba,
         pub bus: Rgba,
+        pub not_fitted: Rgba,
     }
 
     impl Default for Palette {
@@ -185,6 +198,7 @@ pub mod palette {
                 graphics: GRAPHICS,
                 notes: NOTES,
                 bus: BUS,
+                not_fitted: NOT_FITTED,
             }
         }
     }
@@ -208,6 +222,7 @@ pub mod palette {
                 self.graphics,
                 self.notes,
                 self.bus,
+                self.not_fitted,
             ][id as usize]
         }
     }
@@ -217,7 +232,13 @@ struct Builder {
     scene: Scene,
     item: u32,
     group: u32,
-    nets: HashMap<String, u32>,
+    nets: Nets,
+    /// Items on a net, by their index in the scene.
+    connected: Vec<(usize, Node)>,
+    /// Pins that aren't drawn: symbol, number and net.
+    hidden_pins: Vec<(u32, String, Node)>,
+    variables: Variables,
+    labels: LabelStyle,
     /// Pages in traversal order, framed once the sheet count is known.
     pages: Vec<PageFrame>,
     frame_label: Option<String>,
@@ -298,26 +319,26 @@ impl Builder {
                 palette::GLOBAL_LABEL,
             ),
             layer(NOTES, "Notes", LayerKind::Text, 34, palette::NOTES),
+            layer(
+                NOT_FITTED,
+                "Not fitted",
+                LayerKind::Overlay,
+                40,
+                palette::NOT_FITTED,
+            ),
         ];
         Self {
             scene,
             item: 0,
             group: 0,
-            nets: HashMap::new(),
+            nets: Nets::default(),
+            connected: vec![],
+            hidden_pins: vec![],
+            variables: Variables::new(),
+            labels: LabelStyle::default(),
             pages: vec![],
             frame_label: None,
         }
-    }
-    fn net(&mut self, n: Option<&str>, page: &str) -> Option<u32> {
-        let n = n.filter(|x| !x.is_empty())?;
-        let key = format!("{page}\0{n}");
-        if let Some(id) = self.nets.get(&key) {
-            return Some(*id);
-        }
-        let id = self.nets.len() as u32 + 1;
-        self.nets.insert(key, id);
-        self.scene.nets.push(Net { id, name: n.into() });
-        Some(id)
     }
     fn group(&mut self, kind: GroupKind, label: String, props: Vec<Prop>) -> u32 {
         self.group += 1;
@@ -334,22 +355,20 @@ impl Builder {
         layer: u16,
         role: Role,
         prim: Prim,
-        net: Option<&str>,
+        net: Option<Node>,
         group: Option<u32>,
         props: Vec<Prop>,
     ) {
         self.item += 1;
-        let page = props
-            .iter()
-            .find(|p| p.key == "page")
-            .map_or("/", |p| p.value.as_str());
-        let net = self.net(net, page);
+        if let Some(node) = net {
+            self.connected.push((self.scene.items.len(), node));
+        }
         self.scene.items.push(Item {
             id: self.item,
             layer,
             role,
             prim,
-            net,
+            net: None,
             group,
             props,
         })
@@ -396,6 +415,19 @@ impl Builder {
     }
     fn finish(&mut self) {
         self.frames();
+        let (of_node, nets) = std::mem::take(&mut self.nets).finish();
+        for (item, node) in std::mem::take(&mut self.connected) {
+            self.scene.items[item].net = Some(of_node[node]);
+        }
+        for (group, number, node) in std::mem::take(&mut self.hidden_pins) {
+            let net = of_node[node].to_string();
+            if let Some(group) = self.scene.groups.iter_mut().find(|g| g.id == group) {
+                group
+                    .props
+                    .push(Prop::new(format!("hidden_pin:{number}"), net));
+            }
+        }
+        self.scene.nets = nets;
         self.scene.recompute_bbox();
         if self.scene.bbox.is_empty() {
             self.scene.bbox = BBox::default()
@@ -403,16 +435,26 @@ impl Builder {
     }
 }
 
-#[allow(clippy::too_many_arguments)]
+/// Where a page sits in the hierarchy.
+#[derive(Clone, Copy)]
+struct PagePath<'a> {
+    /// Unique, and safe to use as a key.
+    id: &'a str,
+    /// The sheet names as KiCad shows them, ending in a slash.
+    title: &'a str,
+    parent: Option<&'a str>,
+    /// The sheet identifiers KiCad stores references under.
+    instance: Option<&'a str>,
+}
+
 fn collect_page(
     files: &HashMap<String, Option<&[u8]>>,
     file: &str,
-    page: &str,
-    parent: Option<&str>,
-    instance_path: Option<&str>,
+    path: PagePath,
     seen: &mut HashSet<String>,
     b: &mut Builder,
 ) -> Result<()> {
+    let page = path.id;
     if seen.contains(file) {
         b.scene.meta.push(Prop::new(
             "warning",
@@ -434,14 +476,25 @@ fn collect_page(
     let tree = crate::kicad::sexp::parse(text).with_context(|| format!("parsing {file}"))?;
     validate_numbers(&tree).with_context(|| format!("parsing {file}"))?;
     let s = Schematic::new(tree, None).with_context(|| format!("parsing {file}"))?;
-    let instance_path = instance_path
+    let instance_path = path
+        .instance
         .map(str::to_owned)
         .unwrap_or_else(|| format!("/{}", s.uuid().unwrap_or_default()));
-    let nets = connectivity_names(&s)?;
+    b.nets.add_page(page, path.title);
+    for alias in s.sexp().children_named("bus_alias") {
+        let members = alias.get("members").map(|m| {
+            m.atoms()
+                .filter_map(|name| name.as_str().map(str::to_owned))
+                .collect()
+        });
+        if let (Some(name), Some(members)) = (alias.string_at(0), members) {
+            b.nets.alias(name, members);
+        }
+    }
     b.scene
         .meta
         .push(Prop::new(format!("page:{page}:file"), file));
-    if let Some(p) = parent {
+    if let Some(p) = path.parent {
         b.scene
             .meta
             .push(Prop::new(format!("page:{page}:parent"), p))
@@ -450,8 +503,42 @@ fn collect_page(
     b.scene.meta.extend([
         Prop::new(format!("page:{page}:paper"), &paper),
         Prop::new(format!("page:{page}:size"), format!("{w},{h}")),
+        Prop::new(format!("page:{page}:title"), path.title),
     ]);
-    let tb = s.title_block();
+    let mut tb = s.title_block();
+    let mut variables = b.variables.clone();
+    for (name, value) in [
+        ("TITLE", &tb.title),
+        ("ISSUE_DATE", &tb.date),
+        ("REVISION", &tb.rev),
+        ("COMPANY", &tb.company),
+    ] {
+        variables.insert(name.into(), text_variables::expand(value, &b.variables));
+    }
+    for number in 1..=9 {
+        let comment = tb.comments.get(&number).cloned().unwrap_or_default();
+        variables.insert(
+            format!("COMMENT{number}"),
+            text_variables::expand(&comment, &b.variables),
+        );
+    }
+    let name = path.title.trim_end_matches('/').rsplit('/').next();
+    let short_file = file.rsplit('/').next().unwrap_or(file);
+    variables.extend([
+        ("SHEETPATH".into(), path.title.to_owned()),
+        (
+            "SHEETNAME".into(),
+            name.filter(|n| !n.is_empty()).unwrap_or("Root").to_owned(),
+        ),
+        ("FILENAME".into(), short_file.to_owned()),
+        ("PAPER".into(), paper.clone()),
+    ]);
+    for text in [&mut tb.title, &mut tb.date, &mut tb.rev, &mut tb.company]
+        .into_iter()
+        .chain(tb.comments.values_mut())
+    {
+        *text = text_variables::expand(text, &b.variables);
+    }
     b.pages.push(PageFrame {
         page: page.to_owned(),
         size: (w, h),
@@ -462,14 +549,24 @@ fn collect_page(
             company: tb.company,
             comments: [1, 2, 3, 4].map(|k| tb.comments.get(&k).cloned().unwrap_or_default()),
             paper,
-            file: file.rsplit('/').next().unwrap_or(file).to_owned(),
-            sheet_path: page.to_owned(),
+            file: short_file.to_owned(),
+            sheet_path: path.title.to_owned(),
             ..Default::default()
         },
     });
-    add_annotations(&s, page, b);
+    add_annotations(&s, page, &variables, b);
+    for image in s.sexp().children_named("image") {
+        if let (Some((x, y, _)), Some(data)) = (image.at(), image.get("data")) {
+            b.scene.images.push(Image {
+                page: page.to_owned(),
+                center: [x, y],
+                scale: image.child_f64("scale").unwrap_or(1.0),
+                data: data.atoms().filter_map(|part| part.as_str()).collect(),
+            });
+        }
+    }
     for w in s.wires() {
-        let n = nets.get(&key(w.start)).map(String::as_str);
+        let n = Some(b.nets.wire(page, w.start, w.end));
         b.add(
             CONNECTIVITY,
             Role::Wire,
@@ -483,7 +580,7 @@ fn collect_page(
         )
     }
     for j in s.junctions() {
-        let n = nets.get(&key(j.position)).map(String::as_str);
+        let n = Some(b.nets.junction(page, j.position));
         b.add(
             CONNECTIVITY,
             Role::Junction,
@@ -522,38 +619,52 @@ fn collect_page(
             identity(page, &n.uuid),
         )
     }
-    for (tag, layer) in [
-        ("label", LABELS),
-        ("hierarchical_label", GLOBAL_LABELS),
-        ("global_label", GLOBAL_LABELS),
+    for (tag, layer, kind) in [
+        ("label", LABELS, LabelKind::Local),
+        ("hierarchical_label", GLOBAL_LABELS, LabelKind::Hierarchical),
+        ("global_label", GLOBAL_LABELS, LabelKind::Global),
     ] {
         for node in s.sexp().children_named(tag) {
-            let text = node.string_at(0).unwrap_or_default();
+            let text = text_variables::expand(node.string_at(0).unwrap_or_default(), &variables);
+            let text = schematic_drawing::unescape(&text);
             let id = node
                 .get("uuid")
                 .and_then(|n| n.string_at(0))
                 .unwrap_or_default();
-            if let Some(mut spec) = schematic_drawing::text_spec(node, text) {
-                // Labels attach at their left baseline rather than their centre.
-                if node.get("effects").and_then(|e| e.get("justify")).is_none() {
-                    spec.justify_h = crate::strokes::HJustify::Left;
-                    spec.justify_v = crate::strokes::VJustify::Bottom;
-                }
-                add_text_spec(
-                    b,
-                    layer,
-                    page,
-                    id,
-                    text,
-                    spec,
-                    Some(text),
-                    Role::Label,
-                    None,
-                );
+            let Some((x, y, _)) = node.at() else {
+                continue;
+            };
+            let at = (x, y);
+            let net = match kind {
+                LabelKind::Global => b.nets.global_label(page, at, &text),
+                _ => b
+                    .nets
+                    .label(page, at, &text, kind == LabelKind::Hierarchical),
+            };
+            // A hidden label still connects.
+            let Some(mut spec) = schematic_drawing::text_spec(node, &text) else {
+                continue;
+            };
+            let shape = node.child_str("shape").unwrap_or_default();
+            if let Some(outline) = labels::place(kind, shape, &mut spec, &b.labels) {
+                b.add(layer, Role::Graphic, outline, net, None, identity(page, id));
+            }
+            add_text_spec(b, layer, page, id, &text, spec, net, Role::Label, None);
+        }
+    }
+    for node in s.sexp().children_named("netclass_flag") {
+        let id = node.child_str("uuid").unwrap_or_default();
+        for prim in labels::flag(node).unwrap_or_default() {
+            b.add(LABELS, Role::Graphic, prim, None, None, identity(page, id));
+        }
+        for field in node.children_named("property") {
+            let text = text_variables::expand(field.string_at(1).unwrap_or_default(), &variables);
+            if let Some(spec) = schematic_drawing::text_spec(field, &text) {
+                add_text_spec(b, LABELS, page, id, &text, spec, None, Role::Field, None);
             }
         }
     }
-    add_symbols(&s, page, &instance_path, &nets, b)?;
+    add_symbols(&s, page, &instance_path, &variables, b)?;
     let mut used_pages = HashSet::new();
     let sheets: Vec<_> = s
         .sheets()
@@ -570,10 +681,11 @@ fn collect_page(
                 child = format!("{base}~{suffix}");
                 suffix += 1;
             }
-            (x.clone(), child)
+            let title = format!("{}{}/", path.title, x.name);
+            (x.clone(), child, title)
         })
         .collect();
-    for (x, child) in &sheets {
+    for (x, child, title) in &sheets {
         let gid = b.group(
             GroupKind::Sheet,
             if x.name.is_empty() {
@@ -611,6 +723,10 @@ fn collect_page(
             for property in raw.children_named("property") {
                 let name = property.string_at(0).unwrap_or_default();
                 let text = property.string_at(1).unwrap_or_default();
+                let text = &match name {
+                    "Sheetfile" | "Sheet file" => format!("File: {text}"),
+                    _ => text_variables::expand(text, &variables),
+                };
                 if let Some(spec) = schematic_drawing::text_spec(property, text) {
                     add_text_spec(
                         b,
@@ -626,45 +742,35 @@ fn collect_page(
                 }
             }
             for pin in raw.children_named("pin") {
-                let text = pin.string_at(0).unwrap_or_default();
+                let text = &schematic_drawing::unescape(pin.string_at(0).unwrap_or_default());
                 let id = pin
                     .get("uuid")
                     .and_then(|node| node.string_at(0))
                     .unwrap_or_default();
                 if let Some(mut spec) = schematic_drawing::text_spec(pin, text) {
-                    let a = spec.angle_deg.to_radians();
-                    let direction = [a.cos(), -a.sin()];
-                    let at = spec.pos;
-                    let end = [at[0] + direction[0] * 1.27, at[1] + direction[1] * 1.27];
-                    b.add(
-                        SHEETS,
-                        Role::Pin,
-                        Prim::Polyline {
-                            points: vec![at, end],
-                            width: 0.2,
-                        },
-                        None,
-                        Some(gid),
-                        identity(page, id),
-                    );
-                    spec.pos = [end[0] + direction[0] * 0.5, end[1] + direction[1] * 0.5];
-                    spec.justify_h = crate::strokes::HJustify::Left;
-                    add_text_spec(
-                        b,
-                        SHEETS,
-                        page,
-                        id,
-                        text,
-                        spec,
-                        None,
-                        Role::Label,
-                        Some(gid),
-                    );
+                    let at = (spec.pos[0], spec.pos[1]);
+                    let net = b.nets.sheet_pin(page, at, text, child, title);
+                    // The file's angle points out of the sheet.
+                    spec.angle_deg += 180.0;
+                    let shape = labels::seen_from_inside(pin.string_at(1).unwrap_or_default());
+                    if let Some(outline) =
+                        labels::place(LabelKind::Hierarchical, shape, &mut spec, &b.labels)
+                    {
+                        b.add(
+                            SHEETS,
+                            Role::Graphic,
+                            outline,
+                            net,
+                            Some(gid),
+                            identity(page, id),
+                        );
+                    }
+                    add_text_spec(b, SHEETS, page, id, text, spec, net, Role::Label, Some(gid));
                 }
             }
         }
     }
-    for (x, child) in sheets {
+    for (x, child, title) in sheets {
         let target = match resolve_path(file.rsplit_once('/').map_or("", |(p, _)| p), &x.filename) {
             Ok(target) => target,
             Err(error) => {
@@ -683,9 +789,12 @@ fn collect_page(
             collect_page(
                 files,
                 &target,
-                &child,
-                Some(page),
-                Some(&child_instance),
+                PagePath {
+                    id: &child,
+                    title: &title,
+                    parent: Some(page),
+                    instance: Some(&child_instance),
+                },
                 seen,
                 b,
             )?
@@ -701,7 +810,7 @@ fn collect_page(
 }
 
 /// Free text, graphics and buses drawn directly on a page.
-fn add_annotations(s: &Schematic, page: &str, b: &mut Builder) {
+fn add_annotations(s: &Schematic, page: &str, variables: &Variables, b: &mut Builder) {
     for a in schematic_drawing::annotations(s.sexp()) {
         match a {
             Annotation::Shape {
@@ -734,10 +843,13 @@ fn add_annotations(s: &Schematic, page: &str, b: &mut Builder) {
                 )
             }
             Annotation::Text { uuid, spec } => {
-                let text = spec.text.clone();
+                let text = text_variables::expand(&spec.text, variables);
                 add_text_spec(b, NOTES, page, &uuid, &text, spec, None, Role::Text, None)
             }
             Annotation::Bus { uuid, prim } => {
+                if let Prim::Polyline { points, .. } = &prim {
+                    b.nets.bus(page, points);
+                }
                 b.add(BUSES, Role::Bus, prim, None, None, identity(page, &uuid))
             }
             Annotation::BusEntry { uuid, prim } => {
@@ -752,7 +864,7 @@ fn add_symbols(
     s: &Schematic,
     page: &str,
     instance_path: &str,
-    nets: &HashMap<String, String>,
+    variables: &Variables,
     b: &mut Builder,
 ) -> Result<()> {
     let mut library_cache = HashMap::new();
@@ -784,11 +896,16 @@ fn add_symbols(
             .and_then(|node| node.get("convert"))
             .and_then(|node| node.int_at(0))
             .unwrap_or(1);
-        let cache_key = (inst.lib_id.clone(), inst.unit, convert);
+        // `lib_name` names this symbol's own copy when it differs from the library's.
+        let lib_key = raw
+            .and_then(|node| node.child_str("lib_name"))
+            .unwrap_or(&inst.lib_id)
+            .to_owned();
+        let cache_key = (lib_key.clone(), inst.unit, convert);
         if !library_cache.contains_key(&cache_key) {
             library_cache.insert(
                 cache_key.clone(),
-                s.get_lib_symbol_resolved_for_unit(&inst.lib_id, inst.unit, convert)?,
+                s.get_lib_symbol_resolved_for_unit(&lib_key, inst.unit, convert)?,
             );
         }
         let Some(lib) = library_cache.get(&cache_key).and_then(Option::as_ref) else {
@@ -798,32 +915,49 @@ fn add_symbols(
             ));
             continue;
         };
-        let gid = b.group(
-            GroupKind::Symbol,
-            inst.reference().into(),
-            vec![
-                Prop::new("page", page),
-                Prop::new("uuid", &inst.uuid),
-                Prop::new("lib_id", &inst.lib_id),
-                Prop::new("reference", inst.reference()),
-                Prop::new("value", inst.value()),
-                Prop::new("footprint", inst.footprint()),
-                Prop::new("dnp", inst.dnp.to_string()),
-                Prop::new("in_bom", inst.in_bom.to_string()),
-                Prop::new("on_board", inst.on_board.to_string()),
-                Prop::new("unit", inst.unit.to_string()),
-            ],
+        let lib_sexp = s.get_lib_symbol(&lib_key);
+        let reference = format!("{}{}", inst.reference(), unit_suffix(lib_sexp, inst.unit));
+        let mut variables = variables.clone();
+        for field in inst.properties.values() {
+            variables.insert(field.name.clone(), field.value.clone());
+            variables.insert(field.name.to_uppercase(), field.value.clone());
+        }
+        let field_text = |name: &str, value: &str| {
+            if name == "Reference" {
+                reference.clone()
+            } else {
+                text_variables::expand(value, &variables)
+            }
+        };
+        let mut props = vec![
+            Prop::new("page", page),
+            Prop::new("uuid", &inst.uuid),
+            Prop::new("lib_id", &inst.lib_id),
+            Prop::new("reference", inst.reference()),
+            Prop::new("value", inst.value()),
+            Prop::new("footprint", inst.footprint()),
+            Prop::new("dnp", inst.dnp.to_string()),
+            Prop::new("in_bom", inst.in_bom.to_string()),
+            Prop::new("on_board", inst.on_board.to_string()),
+            Prop::new("unit", inst.unit.to_string()),
+        ];
+        props.extend(
+            inst.properties
+                .values()
+                .map(|p| Prop::new(format!("field:{}", p.name), field_text(&p.name, &p.value))),
         );
-        let lib_sexp = s.get_lib_symbol(&inst.lib_id);
-        let power =
-            lib_sexp.is_some_and(|l| l.get("power").is_some()) || inst.lib_id.starts_with("power:");
+        let gid = b.group(GroupKind::Symbol, reference.clone(), props);
+        let power_scope = lib_sexp.and_then(|l| l.get("power"));
+        let power = power_scope.is_some() || inst.lib_id.starts_with("power:");
+        let local_power = power_scope.is_some_and(|p| p.string_at(0) == Some("local"));
         let (body_layer, pin_layer, field_layer) = if power {
             (POWER, POWER, POWER)
         } else {
             (SYMBOLS, PINS, FIELDS)
         };
         let place = |p| transform(p, inst.position, inst.rotation, &inst.mirror);
-        for (i, g) in lib.graphics.iter().enumerate() {
+        let extra = SymbolExtras::new(lib_sexp, inst.unit, convert);
+        for (i, g) in lib.graphics.iter().chain(&extra.curves).enumerate() {
             let Some(body) = body_prims(g, place, width) else {
                 continue;
             };
@@ -851,6 +985,38 @@ fn add_symbols(
                 props,
             );
         }
+        // Lines without a width of their own don't count towards the size.
+        let body = lib
+            .graphics
+            .iter()
+            .chain(&extra.curves)
+            .filter_map(|g| body_prims(g, place, |width| width.max(0.0)))
+            .fold(BBox::EMPTY, |mut all, body| {
+                all.union(&body.outline.bbox());
+                all
+            });
+        for (i, node) in extra.texts.iter().enumerate() {
+            let text = text_variables::expand(node.string_at(0).unwrap_or_default(), &variables);
+            if let Some(mut spec) = schematic_drawing::text_spec(node, &text) {
+                // Tenths of a degree here, unlike everywhere else.
+                spec.angle_deg /= 10.0;
+                spec.pos = place((spec.pos[0], spec.pos[1]));
+                let spec = field_spec(spec, inst.rotation, &inst.mirror);
+                let id = format!("{}:text{i}", inst.uuid);
+                add_text_spec(
+                    b,
+                    body_layer,
+                    page,
+                    &id,
+                    &text,
+                    spec,
+                    None,
+                    Role::Text,
+                    Some(gid),
+                );
+            }
+        }
+        let mut with_pins = body;
         let style = PinTextStyle::from_lib(lib_sexp);
         for pin in lib
             .pins
@@ -858,17 +1024,37 @@ fn add_symbols(
             .filter(|p| p.unit == inst.unit || p.unit == 0)
         {
             let pin_style = style.pins.get(&pin.number).cloned().unwrap_or_default();
+            let at = place(pin.position);
+            // KiCad joins hidden power pins to the net they are named after.
+            let hidden_power = pin_style.hidden && pin.pin_type == "power_in";
+            let node = if power && pin.pin_type == "power_in" {
+                let value = text_variables::expand(inst.value(), &variables);
+                b.nets.power_pin(page, at.into(), &value, local_power)
+            } else if hidden_power && !power {
+                b.nets.power_pin(page, at.into(), &pin.name, false)
+            } else if power {
+                // A power flag marks a net without naming it.
+                b.nets.unnamed_pin(page, at.into())
+            } else {
+                let name = PinName {
+                    number: &pin.number,
+                    name: &pin.name,
+                    shared: lib.pins.iter().filter(|p| p.name == pin.name).count() > 1,
+                };
+                b.nets.pin(page, at.into(), &reference, &name)
+            };
             if pin_style.hidden {
-                // KiCad does not draw hidden (usually power) pins.
+                b.hidden_pins.push((gid, pin.number.clone(), node));
                 continue;
             }
-            let at = place(pin.position);
             let a = pin.rotation.to_radians();
             let end = place((
                 pin.position.0 + pin.length * a.cos(),
                 pin.position.1 + pin.length * a.sin(),
             ));
-            let n = nets.get(&key((at[0], at[1]))).map(String::as_str);
+            let n = Some(node);
+            with_pins.include(at);
+            with_pins.include(end);
             let mut props = identity(page, &format!("{}:{}", inst.uuid, pin.number));
             props.extend([
                 Prop::new("number", &pin.number),
@@ -876,7 +1062,19 @@ fn add_symbols(
                 Prop::new("electrical_type", &pin.pin_type),
                 Prop::new("shape", &pin.shape),
             ]);
-            for prim in crate::schematic::pin_graphics::primitives(at, end, &pin.shape) {
+            let mut prims = crate::schematic::pin_graphics::primitives(at, end, &pin.shape);
+            if pin.pin_type == "no_connect" {
+                const SIZE: f64 = 0.381;
+                let corner = |x: f64, y: f64| [at[0] + x * SIZE, at[1] + y * SIZE];
+                prims.push(Prim::Strokes {
+                    strokes: vec![
+                        vec![corner(-1.0, -1.0), corner(1.0, 1.0)],
+                        vec![corner(1.0, -1.0), corner(-1.0, 1.0)],
+                    ],
+                    width: crate::strokes::SCH_DEFAULT_PEN,
+                });
+            }
+            for prim in prims {
                 b.add(pin_layer, Role::Pin, prim, n, Some(gid), props.clone());
             }
             if !power {
@@ -897,18 +1095,34 @@ fn add_symbols(
                 }
             }
         }
+        if inst.dnp && !with_pins.is_empty() {
+            let outline = if body.is_empty() { with_pins } else { body };
+            b.add(
+                NOT_FITTED,
+                Role::Graphic,
+                not_fitted_cross(outline, with_pins),
+                None,
+                Some(gid),
+                identity(page, &inst.uuid),
+            );
+        }
         for p in inst.properties.values().filter(|p| p.visible) {
             let node = raw.and_then(|node| {
                 node.children_named("property")
                     .find(|node| node.string_at(0) == Some(p.name.as_str()))
             });
             if let Some(spec) = node.and_then(|node| schematic_drawing::text_spec(node, &p.value)) {
+                let spec = field_spec(spec, inst.rotation, &inst.mirror);
+                let mut text = schematic_drawing::unescape(&field_text(&p.name, &p.value));
+                if node.is_some_and(|node| node.flag("show_name")) {
+                    text = format!("{}: {text}", p.name);
+                }
                 add_text_spec(
                     b,
                     field_layer,
                     page,
                     &format!("{}:{}", inst.uuid, p.name),
-                    &p.value,
+                    &text,
                     spec,
                     None,
                     Role::Field,
@@ -920,68 +1134,72 @@ fn add_symbols(
     Ok(())
 }
 
-fn connectivity_names(s: &Schematic) -> Result<HashMap<String, String>> {
-    let mut n = HashMap::new();
-    // Hidden power-input pins name their connected net. Power-output markers
-    // such as PWR_FLAG do not supply a net name.
-    for inst in s.symbols() {
-        let power = s
-            .get_lib_symbol(&inst.lib_id)
-            .is_some_and(|lib| lib.get("power").is_some())
-            || inst.lib_id.starts_with("power:");
-        if !power || inst.value().is_empty() {
-            continue;
-        }
-        if let Some(lib) = s.get_lib_symbol_resolved(&inst.lib_id)? {
-            for pin in lib
-                .pins
-                .iter()
-                .filter(|p| (p.unit == 0 || p.unit == inst.unit) && p.pin_type == "power_in")
-            {
-                let at = transform(pin.position, inst.position, inst.rotation, &inst.mirror);
-                n.insert(key((at[0], at[1])), inst.value().to_owned());
-            }
-        }
-    }
-    for l in s.labels() {
-        n.insert(key(l.position), l.text.clone());
-    }
-    for l in s.hierarchical_labels() {
-        n.insert(key(l.position), l.text.clone());
-    }
-    for l in s.global_labels() {
-        n.insert(key(l.position), l.text.clone());
-    }
-    let edges: Vec<_> = s
-        .wires()
-        .iter()
-        .map(|w| (key(w.start), key(w.end)))
-        .collect();
-    let mut incident: HashMap<&str, Vec<usize>> = HashMap::new();
-    for (i, (a, z)) in edges.iter().enumerate() {
-        incident.entry(a).or_default().push(i);
-        incident.entry(z).or_default().push(i);
-    }
-    // Preserve wire-order propagation when conflicting labels meet. Schedule
-    // only newly affected edges instead of rescanning every wire on each pass.
-    let mut pending: BTreeSet<_> = (0..edges.len()).map(|i| (0usize, i)).collect();
-    while let Some((pass, i)) = pending.pop_first() {
-        let (a, z) = &edges[i];
-        let assignment = match (n.get(a), n.get(z)) {
-            (Some(name), None) => Some((z, name.clone())),
-            (None, Some(name)) => Some((a, name.clone())),
-            _ => None,
-        };
-        if let Some((at, name)) = assignment {
-            n.insert(at.clone(), name);
-            for &next in &incident[at.as_str()] {
-                if next != i {
-                    pending.insert((pass + usize::from(next < i), next));
-                }
-            }
+/// What the typed library symbol leaves out.
+struct SymbolExtras<'a> {
+    curves: Vec<SymbolGraphic>,
+    texts: Vec<&'a SExp>,
+}
+
+impl<'a> SymbolExtras<'a> {
+    fn new(lib: Option<&'a SExp>, unit: i64, convert: i64) -> Self {
+        // Parts of a symbol are named `NAME_UNIT_STYLE`, with 0 for "all".
+        let parts: Vec<&SExp> = lib
+            .into_iter()
+            .flat_map(|l| l.children_named("symbol"))
+            .filter(|part| {
+                let mut numbers = part.string_at(0).unwrap_or_default().rsplit('_');
+                let mut applies = |wanted: i64| {
+                    let number = numbers.next().and_then(|n| n.parse::<i64>().ok());
+                    number.is_some_and(|n| n == 0 || n == wanted)
+                };
+                applies(convert) && applies(unit)
+            })
+            .collect();
+        let all = |tag: &'static str| parts.iter().flat_map(move |p| p.children_named(tag));
+        Self {
+            curves: all("bezier")
+                .filter_map(schematic_drawing::symbol_curve)
+                .collect(),
+            texts: all("text").collect(),
         }
     }
-    Ok(n)
+}
+
+/// The cross KiCad draws over a part that isn't fitted. It covers the body and
+/// a little of the pins.
+fn not_fitted_cross(body: BBox, with_pins: BBox) -> Prim {
+    let margin = |axis: usize| {
+        (body.min[axis] - with_pins.min[axis]).max(with_pins.max[axis] - body.max[axis])
+    };
+    let (x, y) = (margin(0), margin(1));
+    let x = (x * 0.6).max(y * 0.3);
+    let y = (y * 0.6).max(x * 0.3);
+    let (min, max) = (
+        [body.min[0] - x, body.min[1] - y],
+        [body.max[0] + x, body.max[1] + y],
+    );
+    Prim::Strokes {
+        strokes: vec![vec![min, max], vec![[max[0], min[1]], [min[0], max[1]]]],
+        width: 3.0 * 0.1524,
+    }
+}
+
+/// `A`, `B` and so on for a part drawn in several units, such as a dual op-amp.
+fn unit_suffix(lib: Option<&SExp>, unit: i64) -> String {
+    let units = lib
+        .into_iter()
+        .flat_map(|l| l.children_named("symbol"))
+        .filter_map(|s| s.string_at(0)?.rsplit('_').nth(1)?.parse::<i64>().ok())
+        .max()
+        .unwrap_or(1);
+    let mut rest = unit;
+    let mut suffix = String::new();
+    while units > 1 && rest > 0 {
+        rest -= 1;
+        suffix.insert(0, char::from(b'A' + (rest % 26) as u8));
+        rest /= 26;
+    }
+    suffix
 }
 #[allow(clippy::too_many_arguments)]
 #[cfg(test)]
@@ -993,7 +1211,7 @@ fn add_text(
     text: &str,
     pos: (f64, f64),
     rotation: f64,
-    net: Option<&str>,
+    net: Option<Node>,
     role: Role,
     group: Option<u32>,
 ) {
@@ -1018,7 +1236,7 @@ fn add_text_spec(
     id: &str,
     text: &str,
     spec: crate::strokes::TextSpec,
-    net: Option<&str>,
+    net: Option<Node>,
     role: Role,
     group: Option<u32>,
 ) {
@@ -1194,14 +1412,50 @@ fn pin_text<'a>(
 fn identity(page: &str, id: &str) -> Vec<Prop> {
     vec![Prop::new("page", page), Prop::new("uuid", id)]
 }
-fn transform((mut x, mut y): (f64, f64), o: (f64, f64), rot: f64, mirror: &str) -> [f64; 2] {
-    if mirror == "x" {
-        x = -x
-    } else if mirror == "y" {
-        y = -y
-    }
+/// Places a library point on the page. KiCad rotates a symbol before mirroring it.
+fn transform((x, y): (f64, f64), o: (f64, f64), rot: f64, mirror: &str) -> [f64; 2] {
     let (s, c) = rot.to_radians().sin_cos();
-    [r(o.0 + x * c - y * s), r(o.1 - (x * s + y * c))]
+    let (mut x, mut y) = (x * c - y * s, x * s + y * c);
+    match mirror {
+        "x" => y = -y,
+        "y" => x = -x,
+        _ => {}
+    }
+    [r(o.0 + x), r(o.1 - y)]
+}
+/// Fields are stored in the symbol's own frame. This turns one to match the
+/// placed symbol and keeps it readable, as KiCad does.
+fn field_spec(
+    mut spec: crate::strokes::TextSpec,
+    rot: f64,
+    mirror: &str,
+) -> crate::strokes::TextSpec {
+    use crate::strokes::{HJustify, VJustify};
+    let (s, c) = spec.angle_deg.to_radians().sin_cos();
+    let reading = transform((c, s), (0., 0.), rot, mirror);
+    let down = transform((s, -c), (0., 0.), rot, mirror);
+    let vertical = reading[1].abs() > reading[0].abs();
+    let (flip_h, flip_v) = if vertical {
+        (reading[1] > 0., down[0] < 0.)
+    } else {
+        (reading[0] < 0., down[1] < 0.)
+    };
+    spec.angle_deg = if vertical { 90. } else { 0. };
+    if flip_h {
+        spec.justify_h = match spec.justify_h {
+            HJustify::Left => HJustify::Right,
+            HJustify::Right => HJustify::Left,
+            HJustify::Center => HJustify::Center,
+        };
+    }
+    if flip_v {
+        spec.justify_v = match spec.justify_v {
+            VJustify::Top => VJustify::Bottom,
+            VJustify::Bottom => VJustify::Top,
+            VJustify::Center => VJustify::Center,
+        };
+    }
+    spec
 }
 fn layer(id: u16, name: &str, kind: LayerKind, z: i32, color: [u8; 4]) -> Layer {
     Layer {
@@ -1218,7 +1472,7 @@ fn width(w: f64) -> f64 {
     if w > 0.0 {
         w
     } else {
-        0.254
+        crate::strokes::SCH_DEFAULT_PEN
     }
 }
 fn pt(p: (f64, f64)) -> [f64; 2] {
@@ -1226,9 +1480,6 @@ fn pt(p: (f64, f64)) -> [f64; 2] {
 }
 fn r(v: f64) -> f64 {
     (v * 1e4).round() / 1e4
-}
-fn key(p: (f64, f64)) -> String {
-    format!("{:.4},{:.4}", r(p.0), r(p.1))
 }
 fn segment(s: &str) -> String {
     let x: String = s
@@ -1293,48 +1544,17 @@ mod tests {
     (property "Datasheet" "https://example.com/ds.pdf" (at 100 100 0) (effects (font (size 1.27 1.27)) (hide yes)))))"#;
 
     #[test]
-    fn hidden_power_inputs_name_nets_but_power_flags_do_not() {
-        let mut source = SCH
-            .replace("Tesla:U1", "power:Test")
-            .replace("LM21421", "GND");
-        source.pop();
-        source.push_str(r#"(wire (pts (xy 110 100) (xy 120 100)) (uuid "power-wire")))"#);
-        let schematic = Schematic::new(crate::kicad::sexp::parse(&source).unwrap(), None).unwrap();
-        let names = connectivity_names(&schematic).unwrap();
-        assert_eq!(
-            names.get(&key((110.0, 100.0))).map(String::as_str),
-            Some("GND")
-        );
-        assert_eq!(
-            names.get(&key((120.0, 100.0))).map(String::as_str),
-            Some("GND")
-        );
-        let schematic = Schematic::new(
-            crate::kicad::sexp::parse(&source.replace("power_in", "power_out")).unwrap(),
-            None,
-        )
-        .unwrap();
-        assert!(connectivity_names(&schematic).unwrap().is_empty());
-    }
-
-    #[test]
-    fn conflicting_labels_keep_wire_order_propagation() {
-        let source = r#"(kicad_sch (version 20231120) (uuid root) (lib_symbols)
-          (label "A" (at 0 0) (uuid a)) (label "B" (at 3 0) (uuid b))
-          (wire (pts (xy 2 0) (xy 3 0)) (uuid w1))
-          (wire (pts (xy 1 0) (xy 2 0)) (uuid w2))
-          (wire (pts (xy 0 0) (xy 1 0)) (uuid w3)))"#;
-        let schematic = Schematic::new(crate::kicad::sexp::parse(source).unwrap(), None).unwrap();
-        let names = connectivity_names(&schematic).unwrap();
-        assert_eq!(names[&key((0.0, 0.0))], "A");
-        assert_eq!(names[&key((1.0, 0.0))], "B");
-        assert_eq!(names[&key((2.0, 0.0))], "B");
+    fn mirroring_follows_rotation() {
+        let at = |mirror| transform((2., 1.), (0., 0.), 90., mirror);
+        assert_eq!(at(""), [-1., -2.]);
+        assert_eq!(at("x"), [-1., 2.]);
+        assert_eq!(at("y"), [1., -2.]);
     }
 
     fn scene() -> Scene {
         let s = Schematic::new(crate::kicad::sexp::parse(SCH).unwrap(), None).unwrap();
         let mut b = Builder::new();
-        add_symbols(&s, "/", "", &HashMap::new(), &mut b).unwrap();
+        add_symbols(&s, "/", "", &Variables::new(), &mut b).unwrap();
         b.scene
     }
     fn filled(p: &Prim) -> bool {

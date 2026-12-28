@@ -31,6 +31,18 @@ pub struct Scene {
     /// Free-form document facts (source path, revision, title).
     #[serde(default)]
     pub meta: Vec<Prop>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub images: Vec<Image>,
+}
+
+/// A picture placed on a page. The viewer decodes it.
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
+pub struct Image {
+    pub page: String,
+    pub center: Point,
+    pub scale: f64,
+    /// The image file, in base64.
+    pub data: String,
 }
 
 #[derive(Debug, Clone, Copy, Serialize, Deserialize, PartialEq, Eq, Hash)]
@@ -327,6 +339,7 @@ impl Scene {
             nets: Vec::new(),
             groups: Vec::new(),
             meta: Vec::new(),
+            images: Vec::new(),
         }
     }
 

@@ -221,6 +221,13 @@ fn layout_line(items: &[Item], spec: &TextSpec) -> Line {
     Line { strokes, width: x }
 }
 
+pub(crate) fn text_width(spec: &TextSpec) -> f64 {
+    spec.text
+        .split('\n')
+        .map(|line| layout_line(&parse_line(line, spec.size[1]), spec).width)
+        .fold(0.0, f64::max)
+}
+
 pub(crate) fn layout(spec: &TextSpec) -> TextStrokes {
     let width = pen_width(spec);
     let [_, h] = spec.size;

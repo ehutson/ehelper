@@ -4,11 +4,14 @@
 //! supply symbol geometry; no KiCad installation or system libraries are needed.
 
 mod discovery;
+mod labels;
+mod nets;
 mod pin_graphics;
 mod scene;
 mod schematic_drawing;
 mod symbol_graphics;
 mod symbol_scene;
+pub mod text_variables;
 
 use std::collections::HashMap;
 
@@ -16,15 +19,20 @@ pub use crate::kicad;
 pub use crate::kicad::{schema::library::LibrarySymbol, sexp::SExp};
 pub use crate::vector;
 pub use crate::vector::schematic;
+pub use labels::LabelStyle;
 pub use scene::palette::{self, Palette};
 pub use symbol_scene::{symbol_scene, symbol_scene_for_unit};
 
 /// Rendering choices shared by project and standalone schematic extraction.
-#[derive(Clone, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Debug, Default, PartialEq)]
 pub struct ExtractOptions {
     pub palette: Palette,
     /// Optional application label in the bottom-left title-block cell.
     pub frame_label: Option<String>,
+    /// The project's own text variables, for `${NAME}` in texts.
+    pub variables: HashMap<String, String>,
+    /// The project's own label proportions.
+    pub labels: LabelStyle,
 }
 
 /// An invalid schematic or unresolved project input.

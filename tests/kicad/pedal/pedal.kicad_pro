@@ -1,0 +1,7 @@
+{
+  "meta": { "filename": "pedal.kicad_pro", "version": 3 },
+  "schematic": {
+    "drawing": { "label_size_ratio": 0.375, "text_offset_ratio": 0.15 }
+  },
+  "text_variables": { "BOARD": "PEDAL-01" }
+}

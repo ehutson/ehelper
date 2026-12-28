@@ -13,7 +13,7 @@ use crate::kicad::schema::library::{
 };
 use crate::kicad::sexp::SExp;
 use crate::schematic::symbol_graphics::{body_prims, Fill};
-use crate::strokes::{HJustify, TextSpec, VJustify};
+use crate::strokes::{to_strokes, HJustify, TextSpec, VJustify};
 use crate::vector::Prim;
 
 /// Page border margin on every side (KiCad default drawing sheet).
@@ -134,13 +134,13 @@ pub(crate) fn frame(w: f64, h: f64, info: &TitleInfo) -> Furniture {
     while l + CELL * k as f64 + CELL / 2.0 < r {
         let x0 = l + CELL * k as f64;
         let label = (k + 1).to_string();
-        let mid = (x0 + CELL / 2.0).min((x0 + r) / 2.0);
+        let mid = x0 + CELL / 2.0;
         for (y, edge) in [(t + BAND / 2.0, t), (b - BAND / 2.0, b)] {
             f.texts.push(text(
                 label.clone(),
                 [mid, y],
                 1.3,
-                HJustify::Center,
+                HJustify::Left,
                 false,
                 false,
             ));
@@ -158,7 +158,7 @@ pub(crate) fn frame(w: f64, h: f64, info: &TitleInfo) -> Furniture {
         let label = char::from_u32('A' as u32 + k as u32 % 26)
             .unwrap_or('?')
             .to_string();
-        let mid = (y0 + CELL / 2.0).min((y0 + b) / 2.0);
+        let mid = y0 + CELL / 2.0;
         for (x, edge) in [(l + BAND / 2.0, l), (r - BAND / 2.0, r)] {
             f.texts.push(text(
                 label.clone(),
@@ -189,7 +189,7 @@ pub(crate) fn frame(w: f64, h: f64, info: &TitleInfo) -> Furniture {
         let mut put = |s: String, x: f64, y: f64, size: f64, bold: bool, italic: bool| {
             f.texts.push(text(s, at(x, y), size, left, bold, italic))
         };
-        put(format!("Date: {}", info.date), 87.0, 6.9, 1.0, false, false);
+        put(format!("Date: {}", info.date), 87.0, 6.9, 1.5, false, false);
         if let Some(label) = &info.frame_label {
             put(label.clone(), 109.0, 4.1, 1.5, false, false);
         }
@@ -344,8 +344,10 @@ pub(crate) fn text_spec(node: &SExp, text: &str) -> Option<TextSpec> {
         });
     let justify = effects.and_then(|e| e.get("justify"));
     let j = |a: &str| justify.is_some_and(|n| has_atom(n, a));
+    // KiCad doesn't leave room for an empty last line.
+    let text = text.strip_suffix('\n').unwrap_or(text);
     Some(TextSpec {
-        text: text.to_owned(),
+        text: unescape(text),
         pos,
         size,
         thickness,
@@ -370,6 +372,59 @@ pub(crate) fn text_spec(node: &SExp, text: &str) -> Option<TextSpec> {
         keep_upright: true,
         ..TextSpec::default()
     })
+}
+
+/// KiCad writes characters that have a meaning in names as `{slash}` and so on.
+pub(crate) fn unescape(text: &str) -> String {
+    const NAMES: [(&str, &str); 11] = [
+        ("{slash}", "/"),
+        ("{backslash}", "\\"),
+        ("{dblquote}", "\""),
+        ("{quote}", "'"),
+        ("{space}", " "),
+        ("{lt}", "<"),
+        ("{gt}", ">"),
+        ("{colon}", ":"),
+        ("{tab}", "\t"),
+        ("{return}", "\n"),
+        ("{brace}", "{"),
+    ];
+    if !text.contains('{') {
+        return text.to_owned();
+    }
+    NAMES
+        .iter()
+        .fold(text.to_owned(), |text, (name, c)| text.replace(name, c))
+}
+
+/// Breaks lines at spaces, so that they fit in `width`.
+fn wrap(spec: &TextSpec, width: f64) -> String {
+    let fits = |line: &str| {
+        let ink = to_strokes(&TextSpec {
+            text: line.to_owned(),
+            angle_deg: 0.0,
+            ..spec.clone()
+        });
+        ink.bbox.is_empty() || ink.bbox.width() <= width
+    };
+    let mut lines: Vec<String> = vec![];
+    for paragraph in spec.text.split('\n') {
+        let mut line = String::new();
+        for word in paragraph.split(' ') {
+            let longer = if line.is_empty() {
+                word.to_owned()
+            } else {
+                format!("{line} {word}")
+            };
+            if line.is_empty() || fits(&longer) {
+                line = longer;
+            } else {
+                lines.push(std::mem::replace(&mut line, word.to_owned()));
+            }
+        }
+        lines.push(line);
+    }
+    lines.join("\n")
 }
 
 /// Split a path into dash runs for KiCad `dash`/`dot`/`dash_dot`/
@@ -494,26 +549,8 @@ fn shape(node: &SExp, graphic: SymbolGraphic) -> Option<Annotation> {
 }
 
 fn bezier(node: &SExp) -> Option<Annotation> {
-    let pts: Vec<[f64; 2]> = node
-        .get("pts")?
-        .children_named("xy")
-        .filter_map(|p| xy(Some(p)))
-        .collect();
-    if pts.len() != 4 {
-        return None;
-    }
+    let curve = curve(node)?;
     let (w, kind) = stroke(node);
-    let curve: Vec<[f64; 2]> = (0..=32)
-        .map(|i| {
-            let t = i as f64 / 32.0;
-            let u = 1.0 - t;
-            let c = [u * u * u, 3.0 * u * u * t, 3.0 * u * t * t, t * t * t];
-            [
-                (0..4).map(|k| c[k] * pts[k][0]).sum(),
-                (0..4).map(|k| c[k] * pts[k][1]).sum(),
-            ]
-        })
-        .collect();
     let outline = match dashes(&curve, w, &kind) {
         Some(runs) => Prim::Strokes {
             strokes: runs,
@@ -529,6 +566,35 @@ fn bezier(node: &SExp) -> Option<Annotation> {
         outline,
         fill: None,
     })
+}
+
+/// The points of `(bezier (pts ...))`, ready to be joined by straight lines.
+fn curve(node: &SExp) -> Option<Vec<[f64; 2]>> {
+    let pts: Vec<[f64; 2]> = node
+        .get("pts")?
+        .children_named("xy")
+        .filter_map(|p| xy(Some(p)))
+        .collect();
+    if pts.len() != 4 {
+        return None;
+    }
+    let points = (0..=32).map(|i| {
+        let t = i as f64 / 32.0;
+        let u = 1.0 - t;
+        let c = [u * u * u, 3.0 * u * u * t, 3.0 * u * t * t, t * t * t];
+        [
+            (0..4).map(|k| c[k] * pts[k][0]).sum(),
+            (0..4).map(|k| c[k] * pts[k][1]).sum(),
+        ]
+    });
+    Some(points.collect())
+}
+
+/// A curve inside a library symbol, as the line it is drawn as.
+pub(crate) fn symbol_curve(node: &SExp) -> Option<SymbolGraphic> {
+    let mut line = SymbolPolyline::from_sexp(node);
+    line.points = curve(node)?.into_iter().map(|[x, y]| (x, y)).collect();
+    Some(SymbolGraphic::Polyline(line))
 }
 
 /// A KiCad 7+ text box: border (unless stroke type `none`/negative width)
@@ -603,13 +669,20 @@ fn text_box(node: &SExp, out: &mut Vec<Annotation>) {
         .get("margins")
         .map(|m| (0..4).filter_map(|i| m.float_at(i)).collect())
         .filter(|m: &Vec<f64>| m.len() == 4)
-        .unwrap_or_else(|| vec![spec.size[1] / 2.0; 4]);
+        .unwrap_or_else(|| vec![spec.size[1] * 0.75 + w / 2.0; 4]);
     // Text boxes default to top-left justification.
     let justify = node.get("effects").and_then(|e| e.get("justify"));
     if justify.is_none() {
         spec.justify_h = HJustify::Left;
         spec.justify_v = VJustify::Top;
     }
+    let upright = (spec.angle_deg / 90.0).round() as i64 % 2 == 0;
+    let room = if upright {
+        size[0].abs() - margins[0] - margins[2]
+    } else {
+        size[1].abs() - margins[1] - margins[3]
+    };
+    spec.text = wrap(&spec, room);
     spec.pos = [
         match spec.justify_h {
             HJustify::Left => a[0] + margins[0],
@@ -635,7 +708,8 @@ pub(crate) fn annotations(root: &SExp) -> Vec<Annotation> {
         match node.tag() {
             Some("text") => {
                 let content = node.string_at(0).unwrap_or_default();
-                if let Some(spec) = text_spec(node, content) {
+                if let Some(mut spec) = text_spec(node, content) {
+                    spec.pos[1] -= crate::strokes::SCH_TEXT_OFFSET;
                     out.push(Annotation::Text {
                         uuid: uuid(node),
                         spec,
@@ -657,6 +731,13 @@ pub(crate) fn annotations(root: &SExp) -> Vec<Annotation> {
             )),
             Some("arc") => out.extend(shape(node, SymbolGraphic::Arc(SymbolArc::from_sexp(node)))),
             Some("bezier") => out.extend(bezier(node)),
+            Some("rule_area") => out.extend(node.get("polyline").and_then(|line| {
+                let mut line_graphic = SymbolPolyline::from_sexp(line);
+                line_graphic
+                    .points
+                    .extend(line_graphic.points.first().copied());
+                shape(line, SymbolGraphic::Polyline(line_graphic))
+            })),
             Some("bus") => {
                 let points: Vec<[f64; 2]> = node
                     .get("pts")
