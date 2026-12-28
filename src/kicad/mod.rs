@@ -1,6 +1,8 @@
 //! KiCad schematics and boards, drawn without KiCad.
 
 mod board;
+mod canvas;
+mod details;
 mod mesh;
 mod picture;
 mod schematic;

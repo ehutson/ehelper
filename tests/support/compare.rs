@@ -159,7 +159,7 @@ fn our_mask(mesh: &LayerMesh, like: &Mask, per_mm: f64) -> Mask {
         .positions((1.1 / per_mm) as f32)
         .map(|p| p.map(|v| f64::from(v) * per_mm - 0.5))
         .collect();
-    for triangle in mesh.indices.chunks_exact(3) {
+    for triangle in mesh.indices.as_chunks::<3>().0 {
         let [a, b, c] = [0, 1, 2].map(|i| points[triangle[i] as usize]);
         let bounds = |axis: usize, limit: usize| {
             let low = a[axis].min(b[axis]).min(c[axis]).ceil().max(0.0) as usize;

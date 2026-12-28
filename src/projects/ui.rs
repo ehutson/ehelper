@@ -11,6 +11,8 @@ use egui_commonmark::{CommonMarkCache, CommonMarkViewer};
 use super::files::{self, FileKind, Listing, ProjectFile};
 use super::notes::{Note, SaveOutcome};
 use super::store::{Calculation, Project, Store};
+use crate::kicad;
+use crate::kicad::ui::Viewer;
 use crate::notice::Notice;
 
 /// How long typing must pause before a note is saved.
@@ -48,6 +50,7 @@ enum OpenItem {
     Calculations,
     Note(NoteEditor),
     Image(ImageView),
+    Kicad(Box<Viewer>),
     File(ProjectFile),
 }
 
@@ -562,6 +565,13 @@ impl Workspace {
             }
             OpenItem::Note(editor) => editor.show(ui, &self.project.folder, markdown),
             OpenItem::Image(view) => view.show(ui, events),
+            OpenItem::Kicad(viewer) => {
+                let path = viewer.path().to_owned();
+                let name = path.strip_prefix(&self.project.folder).unwrap_or(&path);
+                if viewer.show(ui, &name.display().to_string()) {
+                    open_externally(&path, events);
+                }
+            }
             OpenItem::File(file) => {
                 ui.heading(&file.name);
                 ui.weak(format!(
@@ -661,6 +671,7 @@ impl Workspace {
                             let row = ui.selectable_label(selected, &file.name);
                             if row.double_clicked()
                                 && !matches!(file.kind, FileKind::Note | FileKind::Image)
+                                && kicad::Kind::of(&file.path).is_none()
                             {
                                 open_externally(&file.path, events);
                             } else if row.clicked() && !selected {
@@ -671,7 +682,7 @@ impl Workspace {
                 }
             });
         if let Some(file) = clicked {
-            match OpenItem::for_file(file) {
+            match OpenItem::for_file(file, ui.ctx(), &self.project.folder) {
                 Ok(item) => self.set_open(ui.ctx(), item),
                 Err(error) => events.push(Event::Notice(Notice::Problem(error))),
             }
@@ -680,7 +691,10 @@ impl Workspace {
 }
 
 impl OpenItem {
-    fn for_file(file: ProjectFile) -> Result<Self, String> {
+    fn for_file(file: ProjectFile, ctx: &egui::Context, folder: &Path) -> Result<Self, String> {
+        if kicad::Kind::of(&file.path).is_some() {
+            return Ok(Self::Kicad(Box::new(Viewer::open(ctx, &file.path, folder))));
+        }
         let cannot_read = |e: std::io::Error| format!("Can't read {}: {e}", file.name);
         Ok(match file.kind {
             FileKind::Note => {
@@ -705,6 +719,7 @@ impl OpenItem {
             Self::Calculations => None,
             Self::Note(editor) => Some(editor.note.path()),
             Self::Image(view) => Some(&view.file.path),
+            Self::Kicad(viewer) => Some(viewer.path()),
             Self::File(file) => Some(&file.path),
         }
     }

@@ -6,7 +6,10 @@ use std::thread;
 use std::time::{Duration, Instant};
 
 use eframe::egui::{self, Role};
-use egui_kittest::{Harness, kittest::Queryable};
+use egui_kittest::{
+    Harness,
+    kittest::{NodeT, Queryable},
+};
 use ehelper::app::App;
 use ehelper::db;
 use ehelper::projects::Store;
@@ -159,4 +162,101 @@ fn every_calculator_can_be_shown() {
         click(&mut app, calculator.name);
         assert!(app.query_by_label(calculator.summary).is_some());
     }
+}
+
+fn copy_pedal(folder: &Path) {
+    let pedal = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/kicad/pedal");
+    for name in [
+        "pedal.kicad_pro",
+        "pedal.kicad_sch",
+        "output.kicad_sch",
+        "pedal.kicad_pcb",
+    ] {
+        fs::copy(pedal.join(name), folder.join(name)).unwrap();
+    }
+}
+
+fn find_in_drawing(window: &mut Window, text: &str) {
+    let find = |window: &Window| {
+        let fields = window.query_all_by_role(Role::TextInput);
+        fields.last().unwrap().clone().focus();
+    };
+    find(window);
+    window.run_steps(1);
+    window.key_press_modifiers(egui::Modifiers::COMMAND, egui::Key::A);
+    window.run_steps(1);
+    let fields = window.query_all_by_role(Role::TextInput);
+    fields.last().unwrap().type_text(text);
+    window.run_steps(1);
+    window.key_press(egui::Key::Enter);
+    window.run_steps(3);
+}
+
+#[test]
+fn a_schematic_shows_its_parts_and_connections() {
+    let (data, folder) = (tempfile::tempdir().unwrap(), tempfile::tempdir().unwrap());
+    copy_pedal(folder.path());
+    let mut app = window(data.path());
+    add_project(&mut app, folder.path(), "Boost");
+    wait_for(&mut app, "pedal.kicad_sch");
+    click(&mut app, "pedal.kicad_sch");
+    wait_for(&mut app, "Main sheet");
+
+    find_in_drawing(&mut app, "u1a");
+    assert!(app.query_by_label("Package_DIP:DIP-8").is_some());
+    // From the part to a net, and from there to a part on the other sheet.
+    click(&mut app, "/BOOST");
+    assert!(app.query_by_label("4 pins").is_some());
+    click(&mut app, "C6");
+    assert!(app.query_by_label("1u").is_some());
+
+    // The part is now in the middle, so a click there selects it again.
+    let clear = egui::pos2(500.0, 780.0);
+    let middle = egui::pos2(720.0, 465.0);
+    for (at, selected) in [(clear, false), (middle, true)] {
+        app.hover_at(at);
+        app.run_steps(1);
+        for pressed in [true, false] {
+            app.event(egui::Event::PointerButton {
+                pos: at,
+                button: egui::PointerButton::Primary,
+                pressed,
+                modifiers: egui::Modifiers::NONE,
+            });
+            app.run_steps(1);
+        }
+        app.run_steps(3);
+        assert_eq!(app.query_by_label("1u").is_some(), selected, "at {at}");
+    }
+
+    // KiCad saves a new value, and the part stays selected.
+    let sheet = folder.path().join("output.kicad_sch");
+    let text = fs::read_to_string(&sheet).unwrap();
+    fs::write(&sheet, text.replace("\"1u\"", "\"2u2\"")).unwrap();
+    app.run_steps(130);
+    wait_for(&mut app, "2u2");
+}
+
+#[test]
+fn a_board_hides_layers_and_a_damaged_one_says_so() {
+    let (data, folder) = (tempfile::tempdir().unwrap(), tempfile::tempdir().unwrap());
+    copy_pedal(folder.path());
+    fs::write(folder.path().join("broken.kicad_pcb"), "(kicad_pcb (").unwrap();
+    let mut app = window(data.path());
+    add_project(&mut app, folder.path(), "Boost");
+    wait_for(&mut app, "pedal.kicad_pcb");
+    click(&mut app, "pedal.kicad_pcb");
+    wait_for(&mut app, "F.Silkscreen");
+    let shown = |app: &Window, layer: &str| {
+        let toggled = app.get_by_role_and_label(Role::CheckBox, layer);
+        toggled.accesskit_node().toggled() == Some(egui::accesskit::Toggled::True)
+    };
+    assert!(shown(&app, "F.Cu") && shown(&app, "B.Cu"));
+    click(&mut app, "Front");
+    assert!(shown(&app, "F.Cu") && !shown(&app, "B.Cu"));
+    find_in_drawing(&mut app, "u1");
+    assert!(app.query_by_label("Front of the board").is_some());
+
+    click(&mut app, "broken.kicad_pcb");
+    wait_for(&mut app, "Try again");
 }

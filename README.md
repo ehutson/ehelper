@@ -3,6 +3,7 @@
 A native desktop workbench for electronics projects on Ubuntu, focused on guitar pedals and solid-state audio.
 
 - **Projects:** point it at a folder you already have. It lists the files by kind, shows images, opens everything else in its own app, and edits Markdown notes with a preview.
+- **KiCad schematics and boards:** view them in the app without KiCad installed. Click a part or a connection to see what it is and light up its whole net, search for either, go through the sheets, and switch board layers on and off. The view follows the file when KiCad saves it.
 - **Calculators:** op-amp, transistor and JFET stages, RC filters, Big Muff, Fender/Marshall/Vox and Baxandall tone controls, dividers, LED resistors, power supplies, power amps and heatsinks, levels, and standard values. Results can be saved to a project and reopened.
 - **Identify parts:** resistor color bands in both directions, capacitor markings, and SMD resistor codes.
 
@@ -32,8 +33,12 @@ Removing a project from the app never deletes its folder. Set `EHELPER_DATA_DIR`
 
 ## Code layout
 
-One module per feature: `projects`, `calculators` and `identify`. In each, `ui.rs` draws the page and the other files hold logic that doesn't depend on the UI. `app.rs` connects them.
+One module per feature: `projects`, `calculators`, `identify` and `kicad`. In each, `ui.rs` draws the page and the other files hold logic that doesn't depend on the UI. `app.rs` connects them.
 
 To add a calculator, describe its fields and formula in a new file in `src/calculators` and list it in `ALL` in `mod.rs`. The page, saving and reopening then work without more code.
+
+`src/kicad` turns a schematic or board into flat shapes in millimeters, which are drawn the same way for both. Boards are read by the `kicad-pcb` crate, and schematics by `vendor/eda-view`, our patched copy of a young library; its `CHANGES.md` lists the differences.
+
+`tests/kicad.rs` compares drawings and nets with files exported by KiCad itself. After changing the project in `tests/kicad/pedal`, or to check against a newer KiCad, run `tests/kicad/export.sh`. `cargo run --release --example compare_kicad` does the same comparison for any other file.
 
 Run the tests with `cargo test`. They include tests that drive the whole window without a display.
