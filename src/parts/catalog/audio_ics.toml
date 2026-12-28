@@ -1,0 +1,130 @@
+group = "Audio chips"
+
+[[part]]
+name = "LM386"
+aliases = ["JRC386"]
+kind = "Small power amp"
+[[part.datasheet]]
+maker = "Texas Instruments"
+document = "SNAS545D, August 2023"
+url = "http://www.ti.com/lit/ds/symlink/lm386.pdf"
+values = [
+    ["Supply", "4 to 12 V (LM386N-4: 5 to 18 V)"],
+    ["Gain", "26 dB, or 46 dB with 10 µF from pin 1 to pin 8"],
+    ["Input resistance", "50 kΩ"],
+]
+[[part.datasheet.pinout]]
+package = "DIP-8"
+pins = ["GAIN", "IN−", "IN+", "GND", "OUT", "V+", "BYPASS", "GAIN"]
+
+[[part]]
+name = "LM1875"
+kind = "20 W power amp"
+notes = ["The tab is at the voltage of the negative supply pin. Insulate it from a grounded heatsink when you use a split supply."]
+[[part.datasheet]]
+maker = "Texas Instruments"
+document = "SNAS524A, May 2004"
+url = "https://ti.com/lit/gpn/LM1875"
+values = [
+    ["Supply, total", "16 to 60 V"],
+    ["Output power", "20 W into 4 Ω or 8 Ω at ±25 V"],
+    ["Distortion", "0.015% typical at 1 kHz, 20 W"],
+    ["Lowest stable gain", "10"],
+]
+[[part.datasheet.pinout]]
+package = "TO-220-5"
+source = "kicad"
+pins = ["IN+", "IN−", "V−", "OUT", "V+"]
+
+[[part]]
+name = "TDA2030"
+kind = "14 W power amp"
+[[part.datasheet]]
+maker = "STMicroelectronics"
+document = "Doc ID 1458 Rev 3, June 2011"
+url = "https://cdn.hackaday.io/files/1880708046386880/TDA2030%20DATSHEET.pdf"
+values = [
+    ["Supply", "±6 to ±18 V"],
+    ["Output power, 4 Ω", "14 W typical at ±14 V, 0.5% distortion"],
+    ["Output power, 8 Ω", "9 W typical at ±14 V, 0.5% distortion"],
+]
+[[part.datasheet.pinout]]
+package = "TO-220-5"
+source = "kicad"
+pins = ["IN+", "IN−", "V−", "OUT", "V+"]
+
+[[part]]
+name = "LM3886"
+aliases = ["LM3886T", "LM3886TF"]
+kind = "68 W power amp"
+notes = ["It stays muted until more than 0.5 mA is drawn out of pin 8."]
+[[part.datasheet]]
+maker = "Texas Instruments"
+document = "SNAS091C, March 2013"
+url = "https://ti.com/lit/gpn/LM3886"
+values = [
+    ["Supply, total", "20 to 84 V"],
+    ["Output power, 4 Ω", "68 W at ±28 V"],
+    ["Output power, 8 Ω", "38 W at ±28 V, 50 W at ±35 V"],
+    ["Thermal resistance, junction to case", "1 °C/W"],
+]
+[[part.datasheet.pinout]]
+package = "TO-220-11"
+source = "kicad"
+pins = ["V+", "NC", "OUT", "V−", "V+", "NC", "GND", "MUTE", "IN−", "IN+", "NC"]
+
+[[part]]
+name = "LM13700"
+kind = "Dual OTA with buffers"
+[[part.datasheet]]
+maker = "Texas Instruments"
+document = "SNOSBW2F, November 2015"
+url = "http://www.ti.com/lit/ds/symlink/lm13700.pdf"
+values = [
+    ["Supply", "±4.75 to ±16 V"],
+    ["Amp bias current, absolute maximum", "2 mA"],
+    ["Transconductance", "9600 µS typical at 500 µA bias"],
+    ["Slew rate", "50 V/µs"],
+]
+[[part.datasheet.pinout]]
+package = "DIP-16"
+pins = ["1BIAS", "1DIODE", "1IN+", "1IN−", "1OUT", "V−", "1BUF IN", "1BUF OUT", "2BUF OUT", "2BUF IN", "V+", "2OUT", "2IN−", "2IN+", "2DIODE", "2BIAS"]
+
+[[part]]
+name = "PT2399"
+aliases = ["PT2399S"]
+kind = "Digital delay"
+[[part.datasheet]]
+maker = "Princeton Technology"
+document = "PT2399 v1.2, September 2000"
+url = "https://sound-au.com/pt2399.pdf"
+values = [
+    ["Delay, 27.6 kΩ timing resistor", "342 ms (2 MHz clock)"],
+    ["Delay, 10.5 kΩ timing resistor", "151 ms (4.5 MHz clock)"],
+    ["Delay, 3.4 kΩ timing resistor", "68.1 ms (10 MHz clock)"],
+    ["Distortion", "under 0.5% typical"],
+    ["Noise", "under −90 dBV typical"],
+]
+[[part.datasheet.pinout]]
+package = "DIP-16"
+pins = ["VCC", "REF", "AGND", "DGND", "CLK_O", "VCO", "CC1", "CC0", "OP1-OUT", "OP1-IN", "OP2-IN", "OP2-OUT", "LPF2-IN", "LPF2-OUT", "LPF1-OUT", "LPF1-IN"]
+
+[[part]]
+name = "V3207"
+aliases = ["MN3207", "BL3207"]
+kind = "1024-stage bucket-brigade delay"
+notes = ["These values are for Coolaudio's V3207. The Panasonic MN3207 has the same pin order in KiCad's library."]
+[[part.datasheet]]
+maker = "Coolaudio"
+document = "V3207 Rev. 1.0"
+url = "https://www.coolaudio.com/docs/COOLAUDIO_V3207_DATASHEET.pdf"
+values = [
+    ["Supply", "4 to 10 V"],
+    ["Clock", "10 to 200 kHz"],
+    ["Delay", "2.56 to 51.2 ms"],
+    ["Signal to noise", "73 dB typical"],
+]
+[[part.datasheet.pinout]]
+package = "DIP-8"
+source = "kicad"
+pins = ["GND", "CP1", "IN", "VGG", "VDD", "CP2", "OUT1", "OUT2"]

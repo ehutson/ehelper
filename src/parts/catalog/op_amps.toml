@@ -1,0 +1,222 @@
+group = "Op-amps"
+
+[[part]]
+name = "TL072"
+aliases = ["TL072C", "TL072H"]
+kind = "Dual op-amp, JFET input"
+[[part.datasheet]]
+maker = "Texas Instruments"
+document = "SLOS080W, July 2025"
+url = "https://www.ti.com/lit/gpn/tl072"
+values = [
+    ["Supply, total", "4.5 to 40 V (NS and PS packages 10 to 30 V)"],
+    ["Input bias current", "65 pA typical (TL072C)"],
+    ["Gain bandwidth", "5.25 MHz (NS and PS packages 3 MHz)"],
+    ["Slew rate", "20 V/µs typical"],
+    ["Noise at 1 kHz", "37 nV/√Hz (NS and PS packages 18 nV/√Hz)"],
+]
+[[part.datasheet.pinout]]
+package = "DIP-8"
+pins = ["1OUT", "1IN−", "1IN+", "V−", "2IN+", "2IN−", "2OUT", "V+"]
+
+[[part]]
+name = "TL071"
+aliases = ["TL071C", "TL071H"]
+kind = "Single op-amp, JFET input"
+notes = ["Pins 1 and 5 adjust the offset on older TL071s. TI's current datasheet leaves them unconnected."]
+[[part.datasheet]]
+maker = "Texas Instruments"
+document = "SLOS080W, July 2025"
+url = "https://www.ti.com/lit/gpn/TL071"
+values = [
+    ["Supply, total", "4.5 to 40 V (NS and PS packages 10 to 30 V)"],
+    ["Input bias current", "65 pA typical (TL071C)"],
+    ["Gain bandwidth", "5.25 MHz (NS and PS packages 3 MHz)"],
+    ["Slew rate", "20 V/µs typical"],
+]
+[[part.datasheet.pinout]]
+package = "DIP-8"
+pins = ["NC", "IN−", "IN+", "V−", "NC", "OUT", "V+", "NC"]
+
+[[part]]
+name = "TL074"
+aliases = ["TL074C", "TL074H"]
+kind = "Quad op-amp, JFET input"
+[[part.datasheet]]
+maker = "Texas Instruments"
+document = "SLOS080W, July 2025"
+url = "https://www.ti.com/lit/gpn/TL074"
+values = [
+    ["Supply, total", "4.5 to 40 V (NS and PS packages 10 to 30 V)"],
+    ["Input bias current", "65 pA typical (TL074C)"],
+    ["Gain bandwidth", "5.25 MHz (NS and PS packages 3 MHz)"],
+    ["Slew rate", "20 V/µs typical"],
+]
+[[part.datasheet.pinout]]
+package = "DIP-14"
+pins = ["1OUT", "1IN−", "1IN+", "V+", "2IN+", "2IN−", "2OUT", "3OUT", "3IN−", "3IN+", "V−", "4IN+", "4IN−", "4OUT"]
+
+[[part]]
+name = "TL082"
+aliases = ["TL082C", "TL082H"]
+kind = "Dual op-amp, JFET input"
+[[part.datasheet]]
+maker = "Texas Instruments"
+document = "SLOS081O, September 2025"
+url = "https://ti.com/lit/gpn/TL082"
+values = [
+    ["Supply, total", "4.5 to 40 V (TL082H)"],
+    ["Input bias current", "1 pA typical (TL082H)"],
+    ["Gain bandwidth", "5.25 MHz (TL082H)"],
+    ["Slew rate", "20 V/µs (TL082H)"],
+    ["Noise at 1 kHz", "37 nV/√Hz (TL082H)"],
+]
+[[part.datasheet.pinout]]
+package = "DIP-8"
+pins = ["1OUT", "1IN−", "1IN+", "V−", "2IN+", "2IN−", "2OUT", "V+"]
+
+[[part]]
+name = "RC4558"
+aliases = ["JRC4558", "NJM4558", "4558D"]
+kind = "Dual op-amp, bipolar input"
+notes = ["These values are for TI's RC4558. The JRC4558 and NJM4558 use the same pin order, but have their own datasheet."]
+[[part.datasheet]]
+maker = "Texas Instruments"
+document = "SLOS073H, October 2024"
+url = "http://www.ti.com/lit/ds/symlink/rc4558.pdf"
+values = [
+    ["Supply, recommended", "±5 to ±15 V"],
+    ["Supply, absolute maximum", "±18 V"],
+    ["Input bias current", "80 nA typical"],
+    ["Gain bandwidth", "4 MHz typical"],
+    ["Slew rate", "2.2 V/µs typical"],
+    ["Noise at 1 kHz", "7 nV/√Hz typical"],
+]
+[[part.datasheet.pinout]]
+package = "DIP-8"
+pins = ["1OUT", "1IN−", "1IN+", "V−", "2IN+", "2IN−", "2OUT", "V+"]
+
+[[part]]
+name = "NE5532"
+aliases = ["NE5532A", "SA5532"]
+kind = "Dual op-amp, low noise"
+[[part.datasheet]]
+maker = "Texas Instruments"
+document = "SLOS075K, December 2025"
+url = "http://www.ti.com/lit/ds/symlink/ne5532.pdf"
+values = [
+    ["Supply, recommended", "±5 to ±15 V"],
+    ["Input bias current", "200 nA typical, 800 nA max"],
+    ["Supply current", "6 mA typical, 16 mA max"],
+    ["Noise at 1 kHz", "5 nV/√Hz typical"],
+]
+[[part.datasheet.pinout]]
+package = "DIP-8"
+pins = ["1OUT", "1IN−", "1IN+", "V−", "2IN+", "2IN−", "2OUT", "V+"]
+
+[[part]]
+name = "NE5534"
+aliases = ["NE5534A", "SA5534"]
+kind = "Single op-amp, low noise"
+[[part.datasheet]]
+maker = "Texas Instruments"
+document = "SLOS070D, November 2014"
+url = "http://www.ti.com/lit/ds/symlink/ne5534.pdf"
+values = [
+    ["Supply, recommended", "±5 to ±15 V"],
+    ["Input bias current", "500 nA typical, 1500 nA max"],
+    ["Unity-gain bandwidth", "10 MHz typical with 22 pF compensation"],
+    ["Slew rate", "13 V/µs, or 6 V/µs with 22 pF compensation"],
+]
+[[part.datasheet.pinout]]
+package = "DIP-8"
+pins = ["BAL", "IN−", "IN+", "V−", "COMP", "OUT", "V+", "COMP/BAL"]
+
+[[part]]
+name = "OPA2134"
+kind = "Dual audio op-amp, FET input"
+[[part.datasheet]]
+maker = "Texas Instruments"
+document = "SBOS058B, November 2024"
+url = "http://www.ti.com/lit/ds/symlink/opa134.pdf"
+values = [
+    ["Supply", "±2.5 to ±18 V"],
+    ["Input bias current", "5 pA typical"],
+    ["Gain bandwidth", "8 MHz"],
+    ["Slew rate", "20 V/µs"],
+    ["Noise at 1 kHz", "8 nV/√Hz"],
+]
+[[part.datasheet.pinout]]
+package = "DIP-8"
+pins = ["1OUT", "1IN−", "1IN+", "V−", "2IN+", "2IN−", "2OUT", "V+"]
+
+[[part]]
+name = "LM833"
+kind = "Dual op-amp, low noise"
+[[part.datasheet]]
+maker = "Texas Instruments"
+document = "SLOS481B, October 2014"
+url = "https://ti.com/lit/gpn/LM833"
+values = [
+    ["Supply", "±5 to ±18 V"],
+    ["Input bias current", "300 nA typical"],
+    ["Gain bandwidth", "16 MHz typical"],
+    ["Slew rate", "7 V/µs typical"],
+    ["Noise at 1 kHz", "4.5 nV/√Hz"],
+]
+[[part.datasheet.pinout]]
+package = "DIP-8"
+pins = ["1OUT", "1IN−", "1IN+", "V−", "2IN+", "2IN−", "2OUT", "V+"]
+
+[[part]]
+name = "LM358"
+aliases = ["LM358N", "LM2904"]
+kind = "Dual op-amp, single supply"
+[[part.datasheet]]
+maker = "Texas Instruments"
+document = "SNOSBT3J, March 2022"
+url = "http://www.ti.com/lit/ds/symlink/lm2904-n.pdf"
+values = [
+    ["Supply, total", "3 to 32 V (LM358-N)"],
+    ["Input range", "0 V to V+ − 1.5 V"],
+    ["Input bias current", "45 nA typical"],
+    ["Unity-gain bandwidth", "1 MHz"],
+]
+[[part.datasheet.pinout]]
+package = "DIP-8"
+pins = ["1OUT", "1IN−", "1IN+", "V−", "2IN+", "2IN−", "2OUT", "V+"]
+
+[[part]]
+name = "LM324"
+aliases = ["LM324N"]
+kind = "Quad op-amp, single supply"
+[[part.datasheet]]
+maker = "Texas Instruments"
+document = "SNOSC16D, January 2015"
+url = "http://www.ti.com/lit/ds/symlink/lm2902-n.pdf"
+values = [
+    ["Supply, total", "3 to 32 V"],
+    ["Input bias current", "45 nA typical"],
+    ["Unity-gain bandwidth", "1 MHz typical"],
+    ["Supply current", "0.7 mA typical at 5 V"],
+]
+[[part.datasheet.pinout]]
+package = "DIP-14"
+pins = ["1OUT", "1IN−", "1IN+", "V+", "2IN+", "2IN−", "2OUT", "3OUT", "3IN−", "3IN+", "V−", "4IN+", "4IN−", "4OUT"]
+
+[[part]]
+name = "LM741"
+aliases = ["UA741", "741"]
+kind = "Single op-amp"
+[[part.datasheet]]
+maker = "Texas Instruments"
+document = "SNOSC25D, October 2015"
+url = "http://www.ti.com/lit/ds/symlink/lm741.pdf"
+values = [
+    ["Supply", "±10 to ±22 V (LM741C ±10 to ±18 V)"],
+    ["Input bias current", "80 nA typical"],
+    ["Slew rate", "0.5 V/µs"],
+]
+[[part.datasheet.pinout]]
+package = "DIP-8"
+pins = ["OFFSET", "IN−", "IN+", "V−", "OFFSET", "OUT", "V+", "NC"]

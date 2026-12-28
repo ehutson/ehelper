@@ -1,0 +1,238 @@
+group = "JFETs and MOSFETs"
+
+[[part]]
+name = "J201"
+aliases = ["J201", "MMBFJ201"]
+kind = "N-channel JFET, low cutoff voltage"
+notes = ["The MMBFJ201 is the surface-mount version."]
+[[part.datasheet]]
+maker = "Central Semiconductor"
+document = "J201 R3, March 2021"
+url = "https://my.centralsemi.com/datasheets/J201.PDF"
+values = [
+    ["Gate-source voltage, max", "40 V"],
+    ["Power, max", "350 mW"],
+    ["Drain current at zero gate voltage", "0.2 to 1 mA"],
+    ["Cutoff voltage", "−0.3 to −1.5 V"],
+    ["Transconductance", "0.5 mS min"],
+]
+[[part.datasheet.pinout]]
+package = "TO-92"
+pins = ["Drain", "Source", "Gate"]
+[[part.datasheet]]
+maker = "Fairchild"
+document = "J201 and MMBFJ201, January 2008"
+url = "https://datasheetspdf.com/pdf/254701/FairchildSemiconductor/J201/3"
+[[part.datasheet.pinout]]
+package = "TO-92"
+pins = ["Drain", "Source", "Gate"]
+[[part.datasheet.pinout]]
+package = "SOT-23"
+pins = ["Drain", "Source", "Gate"]
+
+[[part]]
+name = "2N5457 and 2N5458"
+aliases = ["2N5457", "2N5458"]
+kind = "N-channel JFET, general purpose"
+[[part.datasheet]]
+maker = "onsemi"
+document = "2N5457/D Rev. 6, February 2010"
+url = "https://www.onsemi.com/pdf/datasheet/2N5457-d.pdf"
+values = [
+    ["Drain-source voltage, max", "25 V"],
+    ["Power, max", "310 mW"],
+    ["Drain current at zero gate voltage", "2N5457: 1 to 5 mA, 2N5458: 2 to 9 mA"],
+    ["Cutoff voltage", "2N5457: −0.5 to −6 V, 2N5458: −1 to −7 V"],
+    ["Transconductance", "2N5457: 1 to 5 mS, 2N5458: 1.5 to 5.5 mS"],
+]
+[[part.datasheet.pinout]]
+package = "TO-92"
+pins = ["Drain", "Source", "Gate"]
+
+[[part]]
+name = "2N5952"
+kind = "N-channel JFET, general purpose"
+[[part.datasheet]]
+maker = "Central Semiconductor"
+document = "2N5949 series R1, April 2018"
+url = "https://mm.digikey.com/Volume0/opasdata/d220001/medias/docus/309/2N5949_52_2N5951_53_DS.pdf"
+values = [
+    ["Drain-gate voltage, max", "30 V"],
+    ["Power, max", "360 mW"],
+    ["Drain current at zero gate voltage", "4 to 8 mA"],
+    ["Cutoff voltage", "−1.3 to −3.5 V"],
+]
+[[part.datasheet.pinout]]
+package = "TO-92"
+pins = ["Gate", "Source", "Drain"]
+[[part.datasheet]]
+maker = "Fairchild"
+document = "2N5952"
+url = "https://datasheetspdf.com/pdf/1408789/FairchildSemiconductor/2N5952/1"
+[[part.datasheet.pinout]]
+package = "TO-92"
+pins = ["Gate", "Source", "Drain"]
+
+[[part]]
+name = "2N3819"
+kind = "N-channel JFET, general purpose"
+[[part.datasheet]]
+maker = "onsemi"
+document = "2N3819/D Rev. 0, March 2002"
+url = "https://mouser.com/datasheet/2/308/1/2N3819_D-1801628.pdf"
+values = [
+    ["Drain-gate voltage, max", "25 V"],
+    ["Power, max", "350 mW"],
+    ["Drain current at zero gate voltage", "2 to 20 mA"],
+    ["Cutoff voltage", "−8 V max"],
+    ["Transconductance", "3 to 6.5 mS"],
+]
+[[part.datasheet.pinout]]
+package = "TO-92"
+pins = ["Source", "Gate", "Drain"]
+[[part.datasheet]]
+maker = "Central Semiconductor"
+document = "2N3819 R1, January 2014"
+url = "https://my.centralsemi.com/datasheets/2N3819.PDF"
+values = [
+    ["Drain-gate voltage, max", "25 V"],
+    ["Power, max", "360 mW"],
+    ["Drain current at zero gate voltage", "2 to 20 mA"],
+]
+[[part.datasheet.pinout]]
+package = "TO-92"
+pins = ["Drain", "Gate", "Source"]
+
+[[part]]
+name = "J111 to J113"
+aliases = ["J111", "J112", "J113"]
+kind = "N-channel JFET, switching"
+[[part.datasheet]]
+maker = "onsemi"
+document = "J111/D Rev. 2, March 2006"
+url = "https://www.onsemi.com/pub/Collateral/J111-D.PDF"
+[[part.datasheet.pinout]]
+package = "TO-92"
+pins = ["Drain", "Source", "Gate"]
+[[part.datasheet]]
+maker = "onsemi"
+document = "MMBFJ113/D Rev. 5, March 2023"
+url = "https://www.onsemi.com/pub/Collateral/MMBFJ113-D.PDF"
+values = [
+    ["Gate-source voltage, max", "−35 V"],
+    ["Drain current at zero gate voltage", "J111: 20 mA min, J112: 5 mA min, J113: 2 mA min"],
+    ["Cutoff voltage", "J111: −3 to −10 V, J112: −1 to −5 V, J113: −0.5 to −3 V"],
+    ["On resistance", "J111: 30 Ω max, J112: 50 Ω max, J113: 100 Ω max"],
+]
+
+[[part]]
+name = "2SK170 and LSK170"
+aliases = ["2SK170", "LSK170"]
+kind = "N-channel JFET, very low noise"
+notes = ["No pin order is shown because it could not be confirmed. Read it from the drawing in the datasheet for your maker's part."]
+[[part.datasheet]]
+maker = "Toshiba"
+version = "2SK170"
+document = "2003-03-25"
+url = "https://xdevs.com/doc/Keithley/2182A/doc/2SK170.pdf"
+values = [
+    ["Gate-drain voltage, max", "−40 V"],
+    ["Power, max", "400 mW"],
+    ["Drain current at zero gate voltage", "GR: 2.6 to 6.5 mA, BL: 6 to 12 mA, V: 10 to 20 mA"],
+    ["Cutoff voltage", "−0.2 to −1.5 V"],
+    ["Transconductance", "22 mS typical"],
+    ["Noise at 1 kHz", "0.95 nV/√Hz typical"],
+]
+[[part.datasheet]]
+maker = "Linear Systems"
+version = "LSK170"
+document = "Rev. A22, November 2019"
+url = "https://www.mouser.com/pdfDocs/LSK170SeriesDSRevA22.pdf"
+values = [
+    ["Gate-source breakdown", "−40 V"],
+    ["Power, max", "400 mW"],
+    ["Drain current at zero gate voltage", "A: 2.6 to 6.5 mA, B: 6 to 12 mA, C: 10 to 20 mA, D: 18 to 30 mA"],
+    ["Cutoff voltage", "−0.2 to −2 V"],
+    ["Transconductance", "14 to 22 mS"],
+    ["Noise at 1 kHz", "0.9 nV/√Hz"],
+]
+
+[[part]]
+name = "2N7000"
+kind = "N-channel MOSFET, small signal"
+notes = ["The source and drain are swapped compared with the BS170."]
+[[part.datasheet]]
+maker = "onsemi"
+document = "NDS7002A/D Rev. 11, March 2025"
+url = "https://www.onsemi.com/pdf/datasheet/nds7002a-d.pdf"
+values = [
+    ["Drain-source voltage, max", "60 V"],
+    ["Drain current, max", "200 mA"],
+    ["Power, max", "400 mW"],
+    ["Gate threshold", "0.8 to 3 V, 2.1 V typical"],
+    ["On resistance", "5 Ω max at 10 V gate drive"],
+]
+[[part.datasheet.pinout]]
+package = "TO-92"
+pins = ["Source", "Gate", "Drain"]
+
+[[part]]
+name = "BS170"
+kind = "N-channel MOSFET, small signal"
+notes = ["The source and drain are swapped compared with the 2N7000."]
+[[part.datasheet]]
+maker = "onsemi"
+document = "BS170/D Rev. 7, November 2017"
+url = "https://www.onsemi.com/download/data-sheet/pdf/bs170-d.pdf"
+values = [
+    ["Drain-source voltage, max", "60 V"],
+    ["Drain current, max", "500 mA"],
+    ["Power, max", "350 mW"],
+    ["Gate threshold", "0.8 to 3 V, 2 V typical"],
+    ["On resistance", "5 Ω max at 10 V gate drive"],
+]
+[[part.datasheet.pinout]]
+package = "TO-92"
+pins = ["Drain", "Gate", "Source"]
+
+[[part]]
+name = "IRF540N"
+kind = "N-channel power MOSFET"
+notes = ["The tab is connected to the drain."]
+[[part.datasheet]]
+maker = "International Rectifier"
+document = "PD-91341B, March 2001"
+url = "https://coefs.charlotte.edu/rcox3/files/2012/04/irf540n3.pdf"
+values = [
+    ["Drain-source voltage, max", "100 V"],
+    ["Drain current, max", "33 A with the case at 25 °C"],
+    ["Power, max", "130 W with the case at 25 °C"],
+    ["Gate threshold", "2 to 4 V"],
+    ["On resistance", "44 mΩ max at 10 V gate drive"],
+]
+[[part.datasheet.pinout]]
+package = "TO-220"
+pins = ["Gate", "Drain", "Source"]
+
+[[part]]
+name = "IRF9540N"
+kind = "P-channel power MOSFET"
+notes = ["The tab is connected to the drain."]
+[[part.datasheet]]
+maker = "International Rectifier"
+document = "PD-91437B, May 1998"
+url = "https://logosfoundation.org/instrum_gwr/pianet/irf9540n.pdf"
+[[part.datasheet.pinout]]
+package = "TO-220"
+pins = ["Gate", "Drain", "Source"]
+[[part.datasheet]]
+maker = "Infineon"
+document = "IRF9540NPbF Rev. 2.1, July 2026"
+url = "https://www.infineon.com/assets/row/public/documents/24/49/infineon-irf9540npbf-datasheet-en.pdf"
+values = [
+    ["Drain-source voltage, max", "−100 V"],
+    ["Drain current, max", "−23 A with the case at 25 °C"],
+    ["Power, max", "140 W with the case at 25 °C"],
+    ["Gate threshold", "−2 to −4 V"],
+    ["On resistance", "0.117 Ω max at −10 V gate drive"],
+]
