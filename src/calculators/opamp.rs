@@ -3,6 +3,7 @@
 use num_complex::Complex64;
 use std::f64::consts::TAU;
 
+use super::circuit::{Circuit, Side, Symbol, field};
 use super::engine::{Calculator, Curve, Field, InputError, Inputs, Outcome, Preset, to_db};
 use super::filter::cutoff;
 use crate::units::{DECIBEL, FARAD, HERTZ, OHM, RATIO, VOLT};
@@ -61,6 +62,7 @@ pub const CALCULATOR: Calculator = Calculator {
             ],
         },
     ],
+    circuit: Some(circuit),
     compute,
 };
 
@@ -139,6 +141,100 @@ fn compute(inputs: &Inputs) -> Result<Outcome, InputError> {
         .response
         .push(Curve::audio_sweep("Response", |f| stage.gain_at(f)));
     Ok(outcome)
+}
+
+fn circuit(inputs: &Inputs) -> Circuit {
+    let inverting = inputs.choice("topology") == "inverting";
+    let has_bass_cut = !inputs.is_blank("cg");
+    let tip = [13.0, 4.0];
+    let mut circuit = Circuit::default();
+    circuit
+        .plain(Symbol::OpAmp {
+            tip,
+            inverting_on_top: inverting,
+        })
+        .wire(&[[11.0, 3.0], [11.0, 2.0]])
+        .part(
+            Symbol::Supply { at: [11.0, 2.0] },
+            Side::Right,
+            [field("supply")],
+        )
+        .wire(&[tip, [17.0, 4.0]])
+        .join([15.0, 4.0])
+        .output([17.0, 4.0]);
+
+    // The feedback parts sit above an inverting stage and below a non-inverting one.
+    let (rf, cf) = if inverting { (-0.5, -3.0) } else { (8.0, 10.5) };
+    let minus = if inverting { 3.0 } else { 5.0 };
+    let far = if inputs.is_blank("cf") { rf } else { cf };
+    circuit
+        .wire(&[[9.0, minus], [7.5, minus], [7.5, far]])
+        .wire(&[[15.0, 4.0], [15.0, far]])
+        .wire(&[[7.5, rf], [8.5, rf]])
+        .wire(&[[14.0, rf], [15.0, rf]])
+        .join([7.5, rf])
+        .join([15.0, rf])
+        .part(
+            Symbol::Resistor {
+                a: [8.5, rf],
+                b: [14.0, rf],
+            },
+            Side::Above,
+            [field("rf")],
+        );
+    if far != rf {
+        circuit
+            .wire(&[[7.5, cf], [8.5, cf]])
+            .wire(&[[14.0, cf], [15.0, cf]])
+            .part(
+                Symbol::Capacitor {
+                    a: [8.5, cf],
+                    b: [14.0, cf],
+                },
+                Side::Above,
+                [field("cf")],
+            );
+    }
+
+    // The gain resistor runs left, to the input or to ground.
+    let gain_row = if inverting { minus } else { rf };
+    let end = if has_bass_cut {
+        circuit.part(
+            Symbol::Capacitor {
+                a: [-1.0, gain_row],
+                b: [3.0, gain_row],
+            },
+            Side::Above,
+            [field("cg")],
+        );
+        [-1.0, gain_row]
+    } else {
+        [3.0, gain_row]
+    };
+    circuit
+        .part(
+            Symbol::Resistor {
+                a: [3.0, gain_row],
+                b: [7.5, gain_row],
+            },
+            Side::Above,
+            [field("rg")],
+        )
+        .join([7.5, gain_row]);
+    if inverting {
+        circuit
+            .wire(&[end, [end[0] - 1.0, end[1]]])
+            .input([end[0] - 1.0, end[1]])
+            .wire(&[[9.0, 5.0], [8.5, 5.0], [8.5, 6.0]])
+            .ground([8.5, 6.0]);
+    } else {
+        circuit
+            .wire(&[[4.0, 3.0], [9.0, 3.0]])
+            .input([4.0, 3.0])
+            .wire(&[end, [end[0], end[1] + 1.0]])
+            .ground([end[0], end[1] + 1.0]);
+    }
+    circuit
 }
 
 #[cfg(test)]

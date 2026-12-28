@@ -1,5 +1,6 @@
 //! Transformer, rectifier and reservoir capacitor, with an optional regulator.
 
+use super::circuit::{Circuit, Side, Symbol, field, result};
 use super::engine::{Calculator, Field, InputError, Inputs, Outcome};
 use super::series::Series;
 use crate::units::{AMP, FARAD, HERTZ, VOLT, WATT};
@@ -41,6 +42,7 @@ pub const CALCULATOR: Calculator = Calculator {
             .hint("About 2 V for the LM78xx and LM317."),
     ],
     presets: &[],
+    circuit: Some(circuit),
     compute,
 };
 
@@ -110,6 +112,87 @@ fn compute(inputs: &Inputs) -> Result<Outcome, InputError> {
     }
     outcome.note("Ripple is the usual worst-case estimate. The real figure is a little lower.");
     Ok(outcome)
+}
+
+fn circuit(inputs: &Inputs) -> Circuit {
+    let rectifier = inputs.choice("rectifier");
+    let mut circuit = Circuit::default();
+    circuit.part(
+        Symbol::Transformer {
+            top: [3.0, 2.0],
+            tapped: rectifier == "centre-tap",
+        },
+        Side::Above,
+        [field("vac")],
+    );
+    let diode = |a, b| Symbol::Diode { a, b };
+    match rectifier {
+        "half" => {
+            circuit
+                .part(diode([3.0, 2.0], [9.0, 2.0]), Side::Above, [field("vd")])
+                .wire(&[[9.0, 2.0], [11.0, 2.0], [11.0, 5.0]])
+                .wire(&[[3.0, 8.0], [5.0, 8.0]])
+                .ground([5.0, 8.0]);
+        }
+        "centre-tap" => {
+            circuit
+                .part(diode([3.0, 2.0], [9.0, 2.0]), Side::Above, [field("vd")])
+                .plain(diode([3.0, 8.0], [9.0, 8.0]))
+                .wire(&[[9.0, 2.0], [11.0, 2.0], [11.0, 5.0]])
+                .wire(&[[9.0, 8.0], [11.0, 8.0], [11.0, 5.0]])
+                .wire(&[[3.0, 5.0], [5.0, 5.0]])
+                .ground([5.0, 5.0]);
+        }
+        _ => {
+            let (top, bottom) = ([8.0, 2.0], [8.0, 8.0]);
+            let (minus, plus) = ([5.0, 5.0], [11.0, 5.0]);
+            circuit
+                .wire(&[[3.0, 2.0], top])
+                .wire(&[[3.0, 8.0], bottom])
+                .plain(diode(minus, top))
+                .plain(diode(minus, bottom))
+                .part(diode(top, plus), Side::Right, [field("vd")])
+                .plain(diode(bottom, plus))
+                .wire(&[minus, [4.0, 5.0]])
+                .ground([4.0, 5.0]);
+        }
+    }
+
+    let capacitor = if inputs.choice("solve") == "capacitor" {
+        result("Next E6 value up")
+    } else {
+        field("c")
+    };
+    circuit
+        .wire(&[[11.0, 5.0], [16.5, 5.0]])
+        .join([11.0, 5.0])
+        .join([13.0, 5.0])
+        .part(
+            Symbol::Capacitor {
+                a: [13.0, 5.0],
+                b: [13.0, 9.0],
+            },
+            Side::Right,
+            [capacitor],
+        )
+        .ground([13.0, 9.0]);
+    if inputs.is_blank("vreg") {
+        circuit.wire(&[[16.5, 5.0], [20.5, 5.0]]);
+    } else {
+        circuit
+            .part(
+                Symbol::Regulator { input: [16.5, 5.0] },
+                Side::Above,
+                [field("vreg")],
+            )
+            .ground([18.5, 6.5]);
+    }
+    circuit.wire(&[[20.5, 5.0], [22.5, 5.0]]).part(
+        Symbol::Output { at: [22.5, 5.0] },
+        Side::Below,
+        [field("current")],
+    );
+    circuit
 }
 
 #[cfg(test)]

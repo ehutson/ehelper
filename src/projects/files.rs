@@ -18,6 +18,7 @@ pub enum FileKind {
     KicadProject,
     Simulation,
     Image,
+    Table,
     Document,
     Fabrication,
     Code,
@@ -33,11 +34,17 @@ impl FileKind {
             Self::KicadProject => "KiCad projects",
             Self::Simulation => "Simulation",
             Self::Image => "Images",
+            Self::Table => "Tables",
             Self::Document => "Documents and datasheets",
             Self::Fabrication => "Fabrication",
             Self::Code => "Code",
             Self::Other => "Other files",
         }
+    }
+
+    /// Whether the app shows these files itself.
+    pub fn opens_in_app(self) -> bool {
+        matches!(self, Self::Note | Self::Table | Self::Image)
     }
 
     pub fn of(path: &Path) -> Self {
@@ -55,9 +62,8 @@ impl FileKind {
                 Self::Simulation
             }
             "png" | "jpg" | "jpeg" | "webp" | "svg" => Self::Image,
-            "pdf" | "txt" | "odt" | "ods" | "doc" | "docx" | "xls" | "xlsx" | "csv" => {
-                Self::Document
-            }
+            "csv" | "tsv" => Self::Table,
+            "pdf" | "txt" | "odt" | "ods" | "doc" | "docx" | "xls" | "xlsx" => Self::Document,
             "gbr" | "gbl" | "gtl" | "gbs" | "gts" | "gbo" | "gto" | "gko" | "gm1" | "gbrjob"
             | "drl" | "xln" | "pos" | "dxf" | "stl" | "step" | "stp" => Self::Fabrication,
             "ino" | "c" | "h" | "cpp" | "hpp" | "rs" | "py" | "yaml" | "yml" | "toml" => Self::Code,

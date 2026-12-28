@@ -1,7 +1,8 @@
 //! Common-emitter stage with a voltage-divider bias, as in boosters and fuzzes.
 
+use super::circuit::{Circuit, Side, Symbol, field, named};
 use super::engine::{Calculator, Field, InputError, Inputs, Outcome, Preset, to_db};
-use crate::units::{AMP, DECIBEL, OHM, RATIO, VOLT};
+use crate::units::{self, AMP, DECIBEL, OHM, RATIO, VOLT};
 
 /// kT/q at about 27 °C.
 const THERMAL_VOLTAGE: f64 = 0.02585;
@@ -41,6 +42,7 @@ pub const CALCULATOR: Calculator = Calculator {
             ("bypass", "no"),
         ],
     }],
+    circuit: Some(circuit),
     compute,
 };
 
@@ -108,6 +110,92 @@ fn compute(inputs: &Inputs) -> Result<Outcome, InputError> {
         ));
     }
     Ok(outcome)
+}
+
+fn circuit(inputs: &Inputs) -> Circuit {
+    let mut circuit = Circuit::default();
+    circuit
+        .part(
+            Symbol::Npn { base: [6.0, 6.0] },
+            Side::Right,
+            [named("hFE", "hfe")],
+        )
+        .input([0.0, 6.0])
+        .wire(&[[0.0, 6.0], [6.0, 6.0]])
+        .join([4.0, 6.0])
+        .part(
+            Symbol::Resistor {
+                a: [4.0, 6.0],
+                b: [4.0, 12.0],
+            },
+            Side::Left,
+            [field("r2")],
+        )
+        .ground([4.0, 12.0])
+        .part(
+            Symbol::Supply { at: [8.0, 0.0] },
+            Side::Above,
+            [field("vcc")],
+        )
+        .wire(&[[8.0, 0.0], [4.0, 0.0]])
+        .join([8.0, 0.0])
+        .part(
+            Symbol::Resistor {
+                a: [4.0, 0.0],
+                b: [4.0, 6.0],
+            },
+            Side::Left,
+            [field("r1")],
+        )
+        .part(
+            Symbol::Resistor {
+                a: [8.0, 0.0],
+                b: [8.0, 4.0],
+            },
+            Side::Right,
+            [field("rc")],
+        )
+        .wire(&[[8.0, 4.0], [17.0, 4.0]])
+        .join([8.0, 4.0])
+        .output([17.0, 4.0]);
+    if !inputs.is_blank("load") {
+        circuit
+            .join([15.0, 4.0])
+            .part(
+                Symbol::Resistor {
+                    a: [15.0, 4.0],
+                    b: [15.0, 8.0],
+                },
+                Side::Right,
+                [named("load", "load")],
+            )
+            .ground([15.0, 8.0]);
+    }
+    if units::parse(inputs.choice("re"), OHM) == Ok(0.0) {
+        circuit.wire(&[[8.0, 8.0], [8.0, 12.0]]).ground([8.0, 12.0]);
+        return circuit;
+    }
+    circuit
+        .part(
+            Symbol::Resistor {
+                a: [8.0, 8.0],
+                b: [8.0, 12.0],
+            },
+            Side::Left,
+            [field("re")],
+        )
+        .ground([8.0, 12.0]);
+    if inputs.choice("bypass") == "yes" {
+        circuit
+            .wire(&[[8.0, 8.0], [10.5, 8.0]])
+            .join([8.0, 8.0])
+            .plain(Symbol::Capacitor {
+                a: [10.5, 8.0],
+                b: [10.5, 12.0],
+            })
+            .ground([10.5, 12.0]);
+    }
+    circuit
 }
 
 #[cfg(test)]

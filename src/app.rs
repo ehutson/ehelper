@@ -57,7 +57,7 @@ impl App {
                     (Page::Identify, "Identify parts"),
                 ] {
                     if ui.selectable_label(self.page == page, name).clicked() {
-                        // The note's own page shows any problem, so stay on it.
+                        // The file's own page shows any problem, so stay on it.
                         if self.projects.flush() {
                             self.page = page;
                         }
@@ -89,13 +89,13 @@ impl App {
         }
     }
 
-    /// Keeps the window open while a note can't be saved.
+    /// Keeps the window open while a file can't be saved.
     fn guard_close(&mut self, ctx: &egui::Context) {
         if ctx.input(|i| i.viewport().close_requested()) && !self.projects.flush() {
             ctx.send_viewport_cmd(egui::ViewportCommand::CancelClose);
             self.page = Page::Projects;
             self.notice = Some(Notice::Problem(
-                "Your note isn't saved yet. Settle that before closing.".to_owned(),
+                "The open file isn't saved yet. Settle that before closing.".to_owned(),
             ));
         }
     }

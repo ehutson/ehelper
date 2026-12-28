@@ -1,5 +1,6 @@
 //! Voltage dividers, including the half-supply bias used in most 9 V pedals.
 
+use super::circuit::{Circuit, Side, Symbol, field, named, result};
 use super::engine::{Calculator, Field, InputError, Inputs, Outcome};
 use super::filter::cutoff;
 use super::series::Series;
@@ -25,6 +26,7 @@ pub const CALCULATOR: Calculator = Calculator {
             .hint("Smooths the bias voltage. Leave empty if there isn't one."),
     ],
     presets: &[],
+    circuit: Some(circuit),
     compute,
 };
 
@@ -81,6 +83,61 @@ fn compute(inputs: &Inputs) -> Result<Outcome, InputError> {
         outcome.show("Noise filtered above", corner, HERTZ);
     }
     Ok(outcome)
+}
+
+fn circuit(inputs: &Inputs) -> Circuit {
+    let bottom = if inputs.choice("solve") == "bottom" {
+        result("Nearest E24 value")
+    } else {
+        field("bottom")
+    };
+    let mut circuit = Circuit::default();
+    circuit
+        .part(
+            Symbol::Supply { at: [3.0, 0.0] },
+            Side::Above,
+            [field("vin")],
+        )
+        .part(
+            Symbol::Resistor {
+                a: [3.0, 0.0],
+                b: [3.0, 4.0],
+            },
+            Side::Left,
+            [field("top")],
+        )
+        .part(
+            Symbol::Resistor {
+                a: [3.0, 4.0],
+                b: [3.0, 8.0],
+            },
+            Side::Left,
+            [bottom],
+        )
+        .ground([3.0, 8.0])
+        .wire(&[[3.0, 4.0], [16.0, 4.0]])
+        .join([3.0, 4.0])
+        .part(
+            Symbol::Output { at: [16.0, 4.0] },
+            Side::Above,
+            [result("Output voltage")],
+        );
+    for (key, x, line) in [
+        ("c", 7.0, field("c")),
+        ("load", 12.0, named("load", "load")),
+    ] {
+        if inputs.is_blank(key) {
+            continue;
+        }
+        let (a, b) = ([x, 4.0], [x, 8.0]);
+        let symbol = if key == "c" {
+            Symbol::Capacitor { a, b }
+        } else {
+            Symbol::Resistor { a, b }
+        };
+        circuit.join(a).part(symbol, Side::Right, [line]).ground(b);
+    }
+    circuit
 }
 
 #[cfg(test)]
