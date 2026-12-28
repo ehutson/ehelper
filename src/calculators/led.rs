@@ -1,5 +1,6 @@
 //! Series resistor for indicator LEDs.
 
+use super::circuit::{Circuit, Side, Symbol, field, named, result};
 use super::engine::{Calculator, Field, InputError, Inputs, Outcome};
 use super::series::Series;
 use crate::units::{AMP, OHM, RATIO, VOLT, WATT};
@@ -19,6 +20,7 @@ pub const CALCULATOR: Calculator = Calculator {
         Field::quantity("count", "LEDs in series", RATIO, "1"),
     ],
     presets: &[],
+    circuit: Some(circuit),
     compute,
 };
 
@@ -56,6 +58,37 @@ fn compute(inputs: &Inputs) -> Result<Outcome, InputError> {
         None => outcome.note("The resistor gets very hot. Use a constant-current driver instead."),
     }
     Ok(outcome)
+}
+
+fn circuit(inputs: &Inputs) -> Circuit {
+    let mut circuit = Circuit::default();
+    circuit
+        .part(
+            Symbol::Supply { at: [0.0, 0.0] },
+            Side::Above,
+            [field("supply")],
+        )
+        .wire(&[[0.0, 0.0], [0.0, 1.0], [1.0, 1.0]])
+        .part(
+            Symbol::Resistor {
+                a: [1.0, 1.0],
+                b: [6.0, 1.0],
+            },
+            Side::Above,
+            [result("Next E12 value up")],
+        )
+        .wire(&[[10.0, 1.0], [11.0, 1.0], [11.0, 2.0]])
+        .ground([11.0, 2.0]);
+    let led = Symbol::Led {
+        a: [6.0, 1.0],
+        b: [10.0, 1.0],
+    };
+    if inputs.choice("count").trim() == "1" {
+        circuit.part(led, Side::Below, [field("vf")]);
+    } else {
+        circuit.part(led, Side::Below, [named("each", "vf"), named("×", "count")]);
+    }
+    circuit
 }
 
 #[cfg(test)]

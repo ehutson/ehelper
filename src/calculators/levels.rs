@@ -29,6 +29,7 @@ pub const LEVELS: Calculator = Calculator {
             .hint("Shows the power as well. Leave empty to skip it."),
     ],
     presets: &[],
+    circuit: None,
     compute: levels,
 };
 
@@ -79,6 +80,7 @@ pub const GAIN: Calculator = Calculator {
         Field::quantity("db", "Gain", DECIBEL, "20").when("from", &["db"]),
     ],
     presets: &[],
+    circuit: None,
     compute: gain,
 };
 

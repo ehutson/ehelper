@@ -8,6 +8,7 @@ use std::collections::BTreeMap;
 
 use thiserror::Error;
 
+use super::circuit::Circuit;
 use super::series::Series;
 use crate::units;
 
@@ -19,6 +20,8 @@ pub struct Calculator {
     pub summary: &'static str,
     pub fields: &'static [Field],
     pub presets: &'static [Preset],
+    /// Draws the circuit, for calculators that are about one.
+    pub circuit: Option<fn(&Inputs) -> Circuit>,
     pub compute: fn(&Inputs) -> Result<Outcome, InputError>,
 }
 
@@ -138,6 +141,11 @@ impl Inputs {
         self.text(key)
     }
 
+    /// Whether a field is empty, which means that an optional part isn't fitted.
+    pub fn is_blank(&self, key: &str) -> bool {
+        self.text(key).trim().is_empty()
+    }
+
     pub fn any(&self, key: &'static str, unit: &str) -> Result<f64, InputError> {
         units::parse(self.text(key), unit).map_err(|e| InputError::on(key, e.to_string()))
     }
@@ -162,7 +170,7 @@ impl Inputs {
 
     /// Like [`Self::positive`], but an empty field means the part isn't fitted.
     pub fn optional(&self, key: &'static str, unit: &str) -> Result<Option<f64>, InputError> {
-        if self.text(key).trim().is_empty() {
+        if self.is_blank(key) {
             Ok(None)
         } else {
             self.positive(key, unit).map(Some)

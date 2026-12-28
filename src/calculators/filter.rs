@@ -2,6 +2,7 @@
 
 use std::f64::consts::TAU;
 
+use super::circuit::{Circuit, Side, Symbol, field, result};
 use super::engine::{Calculator, Curve, Field, InputError, Inputs, Outcome};
 use super::series::Series;
 use crate::units::{self, FARAD, HERTZ, OHM};
@@ -37,6 +38,7 @@ pub const CALCULATOR: Calculator = Calculator {
             .when("solve", &["capacitor", "resistor"]),
     ],
     presets: &[],
+    circuit: Some(circuit),
     compute,
 };
 
@@ -83,6 +85,43 @@ fn compute(inputs: &Inputs) -> Result<Outcome, InputError> {
     }
     outcome.response.push(Curve::audio_sweep("Response", gain));
     Ok(outcome)
+}
+
+fn circuit(inputs: &Inputs) -> Circuit {
+    let solve = inputs.choice("solve");
+    let resistor = match solve {
+        "resistor" => result("Nearest E24 value"),
+        _ => field("r"),
+    };
+    let capacitor = match solve {
+        "capacitor" => result("Nearest E12 value"),
+        _ => field("c"),
+    };
+    let (across, down) = (([1.0, 2.0], [6.0, 2.0]), ([6.0, 2.0], [6.0, 6.0]));
+    let mut circuit = Circuit::default();
+    circuit
+        .input([0.0, 2.0])
+        .wire(&[[0.0, 2.0], [1.0, 2.0]])
+        .wire(&[[6.0, 2.0], [10.0, 2.0]])
+        .join([6.0, 2.0])
+        .output([10.0, 2.0])
+        .ground([6.0, 6.0]);
+    let (c, r) = if inputs.choice("type") == "high-pass" {
+        (across, down)
+    } else {
+        (down, across)
+    };
+    let side = |ends| {
+        if ends == across {
+            Side::Above
+        } else {
+            Side::Right
+        }
+    };
+    circuit
+        .part(Symbol::Capacitor { a: c.0, b: c.1 }, side(c), [capacitor])
+        .part(Symbol::Resistor { a: r.0, b: r.1 }, side(r), [resistor]);
+    circuit
 }
 
 #[cfg(test)]

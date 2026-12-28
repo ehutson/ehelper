@@ -7,6 +7,7 @@ use egui_plot::{
     Corner, GridMark, HoverPosition, Legend, Line, Plot, PlotPoints, uniform_grid_spacer,
 };
 
+use super::circuit_ui;
 use super::engine::{Calculator, Curve, Field, FieldKind, InputError, Inputs, Outcome};
 use super::{ALL, ResultLine};
 use crate::units;
@@ -141,7 +142,19 @@ impl CalculatorsPage {
                 show_starting_points(ui, calculator, inputs);
                 // Computed before drawing so that an error shows next to its field.
                 let error = (calculator.compute)(inputs).err();
-                show_fields(ui, calculator, inputs, error.as_ref());
+                let focused = show_fields(ui, calculator, inputs, error.as_ref());
+                if let Some(circuit) = calculator.circuit {
+                    ui.add_space(12.0);
+                    let outcome = (calculator.compute)(inputs).ok();
+                    circuit_ui::show(
+                        ui,
+                        calculator,
+                        &circuit(inputs),
+                        inputs,
+                        outcome.as_ref(),
+                        focused,
+                    );
+                }
             });
             ui.separator();
             ui.vertical(|ui| {
@@ -200,12 +213,14 @@ fn show_starting_points(ui: &mut egui::Ui, calculator: &Calculator, inputs: &mut
     ui.add_space(8.0);
 }
 
+/// Returns the key of the field being typed in.
 fn show_fields(
     ui: &mut egui::Ui,
     calculator: &Calculator,
     inputs: &mut Inputs,
     error: Option<&InputError>,
-) {
+) -> Option<&'static str> {
+    let mut focused = None;
     egui::Grid::new(calculator.id)
         .num_columns(2)
         .spacing([12.0, 8.0])
@@ -226,19 +241,23 @@ fn show_fields(
                 let message = error
                     .filter(|error| error.field == field.key)
                     .map(|error| error.message.as_str());
-                show_field(ui, field, inputs, label.id, message);
+                if show_field(ui, field, inputs, label.id, message) {
+                    focused = Some(field.key);
+                }
                 ui.end_row();
             }
         });
+    focused
 }
 
+/// Returns whether the field is being typed in.
 fn show_field(
     ui: &mut egui::Ui,
     field: &Field,
     inputs: &mut Inputs,
     label: egui::Id,
     error: Option<&str>,
-) {
+) -> bool {
     match &field.kind {
         FieldKind::Choice(options) => {
             let current = inputs.choice(field.key);
@@ -256,22 +275,26 @@ fn show_field(
                 })
                 .response
                 .labelled_by(label);
+            false
         }
         FieldKind::Quantity { unit } => {
             ui.vertical(|ui| {
-                ui.horizontal(|ui| {
+                let row = ui.horizontal(|ui| {
                     let mut edit = egui::TextEdit::singleline(inputs.text_mut(field.key))
                         .desired_width(INPUT_WIDTH);
                     if error.is_some() {
                         edit = edit.text_color(ui.visuals().error_fg_color);
                     }
-                    ui.add(edit).labelled_by(label);
+                    let edit = ui.add(edit).labelled_by(label);
                     ui.weak(*unit);
+                    edit.has_focus()
                 });
                 if let Some(error) = error {
                     ui.colored_label(ui.visuals().error_fg_color, error);
                 }
-            });
+                row.inner
+            })
+            .inner
         }
     }
 }

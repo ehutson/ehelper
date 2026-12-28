@@ -29,6 +29,7 @@ pub const CALCULATOR: Calculator = Calculator {
         ),
     ],
     presets: &[],
+    circuit: None,
     compute,
 };
 

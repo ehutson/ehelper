@@ -2,6 +2,7 @@
 
 use std::f64::consts::PI;
 
+use super::circuit::{Circuit, Side, Symbol, field, text};
 use super::engine::{Calculator, Field, InputError, Inputs, Outcome, to_db};
 use crate::units::{AMP, CELSIUS, CELSIUS_PER_WATT, DECIBEL, OHM, VOLT, WATT};
 
@@ -30,6 +31,7 @@ pub const CALCULATOR: Calculator = Calculator {
             .hint("Junction-to-case resistance from the datasheet, plus about 0.2 to 0.5 for the pad or grease."),
     ],
     presets: &[],
+    circuit: Some(circuit),
     compute,
 };
 
@@ -81,6 +83,54 @@ fn compute(inputs: &Inputs) -> Result<Outcome, InputError> {
         "This assumes all the heat is in one package. Power above clean is higher, but clipped.",
     );
     Ok(outcome)
+}
+
+fn circuit(inputs: &Inputs) -> Circuit {
+    let bridged = inputs.choice("output") == "bridged";
+    let speaker = |a, b| Symbol::Speaker { a, b };
+    let mut circuit = Circuit::default();
+    let amplifier = |circuit: &mut Circuit, y: f32| {
+        circuit
+            .wire(&[[0.0, y], [2.0, y]])
+            .plain(Symbol::Amplifier { tip: [6.0, y] })
+            .wire(&[[4.0, y - 1.0], [4.0, y - 2.0]])
+            .part(
+                Symbol::Supply { at: [4.0, y - 2.0] },
+                Side::Right,
+                [field("supply")],
+            )
+            .wire(&[[6.0, y], [9.0, y]]);
+    };
+    amplifier(&mut circuit, 3.0);
+    if bridged {
+        amplifier(&mut circuit, 9.0);
+        circuit
+            .part(Symbol::Input { at: [0.0, 3.0] }, Side::Above, [text("In")])
+            .part(
+                Symbol::Input { at: [0.0, 9.0] },
+                Side::Above,
+                [text("In, inverted")],
+            )
+            .part(
+                speaker([9.0, 3.0], [9.0, 9.0]),
+                Side::Right,
+                [field("load")],
+            );
+    } else {
+        circuit
+            .part(
+                Symbol::Input { at: [0.0, 3.0] },
+                Side::Above,
+                [field("sensitivity")],
+            )
+            .part(
+                speaker([9.0, 3.0], [9.0, 8.0]),
+                Side::Right,
+                [field("load")],
+            )
+            .ground([9.0, 8.0]);
+    }
+    circuit
 }
 
 #[cfg(test)]
