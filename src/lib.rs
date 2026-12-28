@@ -5,5 +5,6 @@ pub mod calculators;
 pub mod db;
 pub mod identify;
 mod notice;
+pub mod parts;
 pub mod projects;
 pub mod units;
