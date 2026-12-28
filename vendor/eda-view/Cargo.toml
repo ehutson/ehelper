@@ -1,0 +1,17 @@
+[package]
+name = "eda-view"
+version = "0.1.0"
+edition = "2021"
+license = "MIT"
+description = "ehelper's patched copy of eda-view: KiCad schematics as a 2D vector scene"
+repository = "https://github.com/meawoppl/pastebom.com"
+publish = false
+
+[dependencies]
+anyhow = "1"
+serde = { version = "1", features = ["derive"] }
+thiserror = "2"
+
+[dev-dependencies]
+serde_json = "1"
+sha2 = "0.10"

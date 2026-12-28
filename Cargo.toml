@@ -6,12 +6,18 @@ rust-version = "1.95"
 description = "Desktop workbench for electronics projects and audio calculators"
 publish = false
 
+[workspace]
+members = ["vendor/eda-view"]
+
 [dependencies]
 directories = "6"
+eda-view = { path = "vendor/eda-view" }
 eframe = { version = "0.38", default-features = false, features = ["accesskit", "clipboard", "default_fonts", "glow", "links", "system_fonts", "wayland", "x11"] }
 egui_commonmark = "0.27"
 egui_extras = { version = "0.38", features = ["file", "image", "svg", "svg_text"] }
 egui_plot = "0.39"
+kicad-pcb = "=0.1.1"
+lyon_tessellation = "1"
 image = { version = "0.25", default-features = false, features = ["jpeg", "png", "webp"] }
 num-complex = "0.4"
 open = "5"
