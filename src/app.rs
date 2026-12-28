@@ -5,6 +5,7 @@ use eframe::egui;
 use crate::calculators::ui::{CalculatorsPage, SaveRequest};
 use crate::identify::ui::IdentifyPage;
 use crate::notice::Notice;
+use crate::parts::ui::PartsPage;
 use crate::projects::ui::{Event, ProjectsPage};
 use crate::projects::{Draft, Store, StoreError};
 
@@ -12,6 +13,7 @@ use crate::projects::{Draft, Store, StoreError};
 enum Page {
     Projects,
     Calculators,
+    Parts,
     Identify,
 }
 
@@ -20,6 +22,7 @@ pub struct App {
     page: Page,
     projects: ProjectsPage,
     calculators: CalculatorsPage,
+    parts: PartsPage,
     identify: IdentifyPage,
     notice: Option<Notice>,
 }
@@ -42,6 +45,7 @@ impl App {
             store,
             page: Page::Projects,
             calculators: CalculatorsPage::default(),
+            parts: PartsPage::default(),
             identify: IdentifyPage::default(),
             notice: None,
         })
@@ -54,6 +58,7 @@ impl App {
                 for (page, name) in [
                     (Page::Projects, "Projects"),
                     (Page::Calculators, "Calculators"),
+                    (Page::Parts, "Look up parts"),
                     (Page::Identify, "Identify parts"),
                 ] {
                     if ui.selectable_label(self.page == page, name).clicked() {
@@ -85,6 +90,7 @@ impl App {
                     self.save(&request);
                 }
             }
+            Page::Parts => self.parts.show(ui),
             Page::Identify => self.identify.show(ui),
         }
     }

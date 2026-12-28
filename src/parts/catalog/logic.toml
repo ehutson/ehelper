@@ -1,0 +1,125 @@
+group = "Logic, switching and timing"
+
+[[part]]
+name = "CD4049UB and CD4050B"
+aliases = ["CD4049", "CD4049UBE", "4049", "CD4050", "4050"]
+kind = "Hex buffers: CD4049UB inverting, CD4050B not"
+notes = ["Power goes to pin 1 and pin 8, not to the corner pins used by most logic chips."]
+[[part.datasheet]]
+maker = "Texas Instruments"
+document = "SCHS046L, February 2026"
+url = "https://www.ti.com/lit/gpn/CD4050B"
+values = [["Supply", "3 to 18 V"]]
+[[part.datasheet.pinout]]
+package = "DIP-16"
+pins = ["VCC", "1OUT", "1IN", "2OUT", "2IN", "3OUT", "3IN", "VSS", "4IN", "4OUT", "5IN", "5OUT", "NC", "6IN", "6OUT", "NC"]
+
+[[part]]
+name = "CD4069UB"
+aliases = ["CD4069", "4069"]
+kind = "Hex inverter, unbuffered"
+[[part.datasheet]]
+maker = "Texas Instruments"
+document = "SCHS054E, January 2019"
+url = "https://www.ti.com/lit/gpn/CD4069UB"
+values = [["Supply", "3 to 18 V"]]
+[[part.datasheet.pinout]]
+package = "DIP-14"
+pins = ["1IN", "1OUT", "2IN", "2OUT", "3IN", "3OUT", "VSS", "4OUT", "4IN", "5OUT", "5IN", "6OUT", "6IN", "VDD"]
+
+[[part]]
+name = "CD40106B"
+aliases = ["CD40106", "40106"]
+kind = "Hex Schmitt-trigger inverter"
+[[part.datasheet]]
+maker = "Texas Instruments"
+document = "SCHS097F, March 2017"
+url = "https://www.ti.com/lit/gpn/cd40106b"
+values = [
+    ["Supply", "3 to 18 V"],
+    ["Hysteresis", "0.9 V at 5 V, 2.3 V at 10 V, 3.5 V at 15 V, typical"],
+]
+[[part.datasheet.pinout]]
+package = "DIP-14"
+pins = ["1IN", "1OUT", "2IN", "2OUT", "3IN", "3OUT", "VSS", "4OUT", "4IN", "5OUT", "5IN", "6OUT", "6IN", "VDD"]
+
+[[part]]
+name = "CD4013B"
+aliases = ["CD4013", "4013"]
+kind = "Dual D flip-flop"
+[[part.datasheet]]
+maker = "Texas Instruments"
+document = "SCHS023E, September 2016"
+url = "https://www.ti.com/lit/gpn/cd4013b"
+values = [
+    ["Supply", "3 to 18 V"],
+    ["Clock, max", "16 MHz typical at 10 V"],
+]
+[[part.datasheet.pinout]]
+package = "DIP-14"
+pins = ["Q1", "/Q1", "CLOCK1", "RESET1", "D1", "SET1", "VSS", "SET2", "D2", "RESET2", "CLOCK2", "/Q2", "Q2", "VDD"]
+
+[[part]]
+name = "CD4066B"
+aliases = ["CD4066", "4066"]
+kind = "Quad analog switch"
+[[part.datasheet]]
+maker = "Texas Instruments"
+document = "SCHS051J, August 2024"
+url = "http://www.ti.com/lit/ds/symlink/cd4066b.pdf"
+values = [
+    ["Supply", "3 to 18 V"],
+    ["On resistance", "470 Ω at 5 V, 180 Ω at 10 V, 125 Ω at 15 V, typical"],
+]
+[[part.datasheet.pinout]]
+package = "DIP-14"
+pins = ["A IN/OUT", "A OUT/IN", "B OUT/IN", "B IN/OUT", "CONTROL B", "CONTROL C", "VSS", "C IN/OUT", "C OUT/IN", "D OUT/IN", "D IN/OUT", "CONTROL D", "CONTROL A", "VDD"]
+
+[[part]]
+name = "CD4053B"
+aliases = ["CD4053", "4053"]
+kind = "Triple two-way analog switch"
+[[part.datasheet]]
+maker = "Texas Instruments"
+document = "SCHS047O, May 2026"
+url = "http://www.ti.com/lit/ds/symlink/cd4052b.pdf"
+values = [
+    ["Supply", "3 to 20 V, or ±3 to ±10 V"],
+    ["On resistance", "125 Ω typical at 15 V"],
+]
+[[part.datasheet.pinout]]
+package = "DIP-16"
+pins = ["BY", "BX", "CY", "C COMMON", "CX", "INHIBIT", "VEE", "VSS", "SELECT C", "SELECT B", "SELECT A", "AX", "AY", "A COMMON", "B COMMON", "VDD"]
+
+[[part]]
+name = "NE555"
+aliases = ["LM555", "555"]
+kind = "Timer"
+[[part.datasheet]]
+maker = "Texas Instruments"
+document = "SLFS022K, March 2026"
+url = "http://www.ti.com/lit/ds/symlink/ne555.pdf"
+values = [
+    ["Supply", "4.5 to 16 V"],
+    ["Output current, max", "200 mA"],
+    ["Supply current", "3 mA at 5 V, 10 mA at 15 V, typical"],
+]
+[[part.datasheet.pinout]]
+package = "DIP-8"
+pins = ["GND", "TRIGGER", "OUT", "RESET", "CONTROL", "THRESHOLD", "DISCHARGE", "VCC"]
+
+[[part]]
+name = "6N138"
+kind = "Optocoupler, often used for MIDI inputs"
+[[part.datasheet]]
+maker = "Toshiba"
+document = "6N138/6N139, June 2019"
+url = "https://www.mouser.com/datasheet/2/408/6N138_datasheet_en_20190610-1151101.pdf"
+values = [
+    ["Supply, absolute maximum", "7 V"],
+    ["LED current, max", "20 mA"],
+    ["Current transfer ratio", "300% min at 1.6 mA"],
+]
+[[part.datasheet.pinout]]
+package = "DIP-8"
+pins = ["NC", "ANODE", "CATHODE", "NC", "GND", "OUT", "BASE", "VCC"]

@@ -1,0 +1,167 @@
+group = "Regulators and supplies"
+
+[[part]]
+name = "7805 to 7824"
+aliases = ["7805", "7806", "7808", "7809", "7812", "7815", "7818", "7824", "MC7805", "MC7809", "MC7812", "MC7815", "LM7805", "LM7809", "LM7812", "LM7815", "L7805", "L7809", "L7812", "L7815"]
+kind = "Positive regulators, 1 A"
+notes = ["The pin order is different from the 79xx negative regulators."]
+[[part.datasheet]]
+maker = "onsemi"
+document = "MC7800/D Rev. 29, November 2021"
+url = "https://www.onsemi.com/pub/Collateral/MC7800-D.PDF"
+values = [
+    ["Output", "The last two digits, in volts"],
+    ["Output current", "1 A"],
+    ["Input, max", "35 V (7824: 40 V)"],
+    ["Dropout", "2 V typical at 1 A"],
+]
+[[part.datasheet.pinout]]
+package = "TO-220"
+pins = ["Input", "Ground", "Output"]
+
+[[part]]
+name = "7905 to 7924"
+aliases = ["7905", "7908", "7912", "7915", "7918", "7924", "MC7905", "MC7912", "MC7915", "LM7905", "LM7912", "LM7915", "L7905", "L7912", "L7915"]
+kind = "Negative regulators, 1 A"
+notes = ["The pin order is different from the 78xx positive regulators.", "The tab is connected to the input, not to ground."]
+[[part.datasheet]]
+maker = "onsemi"
+document = "MC7900/D Rev. 21, October 2021"
+url = "https://www.onsemi.com/pub/Collateral/MC7900-D.PDF"
+values = [
+    ["Output", "The last two digits, in negative volts"],
+    ["Output current", "1 A"],
+    ["Input, max", "−35 V (7924: −40 V)"],
+    ["Dropout", "1.3 V typical at 1 A"],
+]
+[[part.datasheet.pinout]]
+package = "TO-220"
+pins = ["Ground", "Input", "Output"]
+
+[[part]]
+name = "78L05 to 78L15"
+aliases = ["78L05", "78L06", "78L08", "78L09", "78L12", "78L15", "LM78L05", "LM78L09", "LM78L12", "MC78L05", "MC78L09", "MC78L12"]
+kind = "Positive regulators, 100 mA"
+notes = ["The input and output are on opposite sides compared with the TO-220 78xx."]
+[[part.datasheet]]
+maker = "Fairchild"
+document = "MC78LXXA/LM78LXXA Rev. 1.9, July 2015"
+url = "https://www.onsemi.com/pub/Collateral/MC78L06A-D.pdf"
+values = [
+    ["Output", "The last two digits, in volts"],
+    ["Output current, max", "100 mA"],
+    ["Input, max", "30 V up to the 78L08, 35 V for the 78L12 and 78L15"],
+    ["Dropout", "1.7 V"],
+]
+[[part.datasheet.pinout]]
+package = "TO-92"
+pins = ["Output", "Ground", "Input"]
+
+[[part]]
+name = "LM317"
+aliases = ["LM317T"]
+kind = "Adjustable positive regulator, 1.5 A"
+notes = ["The tab is connected to the output.", "The pin order is different from the LM337."]
+[[part.datasheet]]
+maker = "Texas Instruments"
+document = "SLVS044Z, April 2025"
+url = "http://www.ti.com/lit/ds/symlink/lm317.pdf"
+values = [
+    ["Output", "1.25 to 37 V"],
+    ["Output current, max", "1.5 A"],
+    ["Reference", "1.25 V"],
+    ["Input to output, max", "40 V"],
+    ["Minimum load", "3.5 mA typical, 10 mA max"],
+]
+[[part.datasheet.pinout]]
+package = "TO-220"
+pins = ["Adjust", "Output", "Input"]
+
+[[part]]
+name = "LM337"
+aliases = ["LM337T"]
+kind = "Adjustable negative regulator, 1.5 A"
+notes = ["The tab is connected to the input.", "The pin order is different from the LM317."]
+[[part.datasheet]]
+maker = "Texas Instruments"
+document = "SNVS778F, May 2026"
+url = "http://www.ti.com/lit/ds/symlink/lm337-n.pdf"
+values = [
+    ["Output", "−1.25 to −37 V"],
+    ["Output current, max", "1.5 A"],
+    ["Reference", "−1.25 V"],
+    ["Input to output, max", "40 V"],
+    ["Minimum load", "10 mA max"],
+]
+[[part.datasheet.pinout]]
+package = "TO-220"
+pins = ["Adjust", "Input", "Output"]
+
+[[part]]
+name = "TL431"
+kind = "Adjustable shunt reference"
+[[part.datasheet]]
+maker = "onsemi"
+document = "TL431/D Rev. 45, November 2025"
+url = "https://www.onsemi.com/pdf/datasheet/tl431-d.pdf"
+values = [
+    ["Reference", "2.495 V typical"],
+    ["Cathode voltage, recommended max", "36 V"],
+    ["Cathode current", "1 to 100 mA"],
+]
+[[part.datasheet.pinout]]
+package = "TO-92"
+pins = ["Reference", "Anode", "Cathode"]
+
+[[part]]
+name = "ICL7660 and MAX1044"
+aliases = ["ICL7660", "MAX1044"]
+kind = "Charge pump, inverts or doubles"
+notes = ["10 V is the limit, so a fresh 9 V battery or an unregulated 9 V adapter leaves little margin."]
+[[part.datasheet]]
+maker = "Analog Devices"
+version = "MAX1044"
+document = "ICL7660/MAX1044 Rev. 3, June 2019"
+url = "https://www.analog.com/media/en/knowledge-bundles/icl7660-max1044.md"
+values = [
+    ["Supply", "1.5 to 10 V"],
+    ["Supply, absolute maximum", "10.5 V"],
+    ["Output resistance", "65 Ω typical (ICL7660: 55 Ω)"],
+    ["Pin 1", "Tie to V+ for about six times the clock frequency (ICL7660: not connected)"],
+]
+[[part.datasheet.pinout]]
+package = "DIP-8"
+pins = ["BOOST", "CAP+", "GND", "CAP−", "VOUT", "LV", "OSC", "V+"]
+
+[[part]]
+name = "ICL7660S"
+kind = "Charge pump, inverts or doubles"
+[[part.datasheet]]
+maker = "Intersil"
+document = "FN3179 Rev. 7, January 2013"
+url = "https://www.farnell.com/datasheets/2712641.pdf"
+values = [
+    ["Supply", "1.5 to 12 V"],
+    ["Supply, absolute maximum", "13 V"],
+    ["Clock", "10 kHz, or about 35 kHz with pin 1 tied to V+"],
+]
+[[part.datasheet.pinout]]
+package = "DIP-8"
+pins = ["BOOST", "CAP+", "GND", "CAP−", "VOUT", "LV", "OSC", "V+"]
+
+[[part]]
+name = "LT1054"
+kind = "Charge pump, 100 mA"
+[[part.datasheet]]
+maker = "Analog Devices"
+document = "LT1054 Rev. I, January 2020"
+url = "https://www.analog.com/media/en/technical-documentation/data-sheets/1054lfh.pdf"
+values = [
+    ["Supply", "3.5 to 15 V (LT1054L: 3.5 to 7 V)"],
+    ["Output current", "100 mA"],
+    ["Clock", "25 kHz"],
+    ["Voltage loss", "0.35 V typical at 10 mA, 1.1 V at 100 mA"],
+]
+[[part.datasheet.pinout]]
+package = "DIP-8"
+pins = ["FB/SHDN", "CAP+", "GND", "CAP−", "VOUT", "VREF", "OSC", "V+"]
