@@ -1,5 +1,5 @@
 use std::error::Error;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::{env, fs};
 
 use eframe::egui;
@@ -14,22 +14,35 @@ fn main() -> Result<(), Box<dyn Error>> {
     let folder = data_folder()?;
     fs::create_dir_all(&folder)?;
     let database = folder.join("ehelper.db");
-    let connection =
-        db::open(&database).map_err(|e| format!("Can't open {}: {e}", database.display()))?;
 
+    // Smooth edges for schematics and boards. Not every graphics driver can do
+    // that, and jagged lines are better than no window.
+    match run(&database, 4) {
+        Err(eframe::Error::NoGlutinConfigs(..)) => run(&database, 0)?,
+        result => result?,
+    }
+    Ok(())
+}
+
+fn run(database: &Path, multisampling: u16) -> eframe::Result {
     let options = eframe::NativeOptions {
         viewport: egui::ViewportBuilder::default()
             .with_app_id(APP_ID)
             .with_inner_size([1200.0, 800.0])
             .with_min_inner_size([800.0, 500.0]),
+        multisampling,
         ..Default::default()
     };
+    let database = database.to_owned();
     eframe::run_native(
         "ehelper",
         options,
-        Box::new(|cc| Ok(Box::new(App::new(Store::new(connection), &cc.egui_ctx)?))),
-    )?;
-    Ok(())
+        Box::new(move |cc| {
+            let connection = db::open(&database)
+                .map_err(|e| format!("Can't open {}: {e}", database.display()))?;
+            Ok(Box::new(App::new(Store::new(connection), &cc.egui_ctx)?))
+        }),
+    )
 }
 
 /// `~/.local/share/ehelper`, unless `EHELPER_DATA_DIR` names another folder.

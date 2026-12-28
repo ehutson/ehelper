@@ -15,6 +15,8 @@ use super::notes;
 use super::store::{Calculation, Project, Store};
 use super::table_editor::TableEditor;
 use super::text_file::TextFile;
+use crate::kicad;
+use crate::kicad::ui::Viewer;
 use crate::notice::Notice;
 
 /// Which file to go to from the open one.
@@ -60,6 +62,7 @@ enum OpenItem {
     Note(NoteEditor),
     Table(TableEditor),
     Image(ImageView),
+    Kicad(Box<Viewer>),
     File(ProjectFile),
 }
 
@@ -522,7 +525,7 @@ impl Workspace {
     }
 
     fn open_file(&mut self, ctx: &egui::Context, file: ProjectFile, events: &mut Vec<Event>) {
-        let (item, problem) = OpenItem::for_file(file);
+        let (item, problem) = OpenItem::for_file(file, ctx, &self.project.folder);
         if let Some(problem) = problem {
             events.push(Event::Notice(Notice::Problem(problem)));
         }
@@ -640,6 +643,11 @@ impl Workspace {
             OpenItem::Note(editor) => editor.show(ui, &name, markdown),
             OpenItem::Table(editor) => editor.show(ui, &name),
             OpenItem::Image(view) => image_action = view.show(ui, &name, image_zoom),
+            OpenItem::Kicad(viewer) => {
+                if viewer.show(ui, &name) {
+                    open_externally(viewer.path(), events);
+                }
+            }
             OpenItem::File(file) => {
                 ui.heading(&file.name);
                 ui.weak(format!(
@@ -749,7 +757,10 @@ impl Workspace {
                             if selected && self.reveal_open {
                                 row.scroll_to_me(None);
                             }
-                            if row.double_clicked() && !file.kind.opens_in_app() {
+                            if row.double_clicked()
+                                && !file.kind.opens_in_app()
+                                && kicad::Kind::of(&file.path).is_none()
+                            {
                                 open_externally(&file.path, events);
                             } else if row.clicked() && !selected {
                                 clicked = Some((*file).clone());
@@ -767,7 +778,11 @@ impl Workspace {
 
 impl OpenItem {
     /// Opens a file in the app if it can be, and says why if it should have been.
-    fn for_file(file: ProjectFile) -> (Self, Option<String>) {
+    fn for_file(file: ProjectFile, ctx: &egui::Context, folder: &Path) -> (Self, Option<String>) {
+        if kicad::Kind::of(&file.path).is_some() {
+            let viewer = Viewer::open(ctx, &file.path, folder);
+            return (Self::Kicad(Box::new(viewer)), None);
+        }
         let opened = match file.kind {
             FileKind::Note => TextFile::open(&file.path)
                 .map(|text| Self::Note(NoteEditor::new(text, NoteMode::Preview))),
@@ -791,7 +806,7 @@ impl OpenItem {
         match self {
             Self::Note(editor) => Some(&mut editor.document),
             Self::Table(editor) => Some(&mut editor.document),
-            Self::Calculations | Self::Image(_) | Self::File(_) => None,
+            Self::Calculations | Self::Image(_) | Self::Kicad(_) | Self::File(_) => None,
         }
     }
 
@@ -801,6 +816,7 @@ impl OpenItem {
             Self::Note(editor) => Some(editor.document.file.path()),
             Self::Table(editor) => Some(editor.document.file.path()),
             Self::Image(view) => Some(view.path()),
+            Self::Kicad(viewer) => Some(viewer.path()),
             Self::File(file) => Some(&file.path),
         }
     }

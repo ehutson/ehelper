@@ -1,1 +1,4 @@
 /target
+
+# KiCad keeps what is on screen here.
+*.kicad_prl
