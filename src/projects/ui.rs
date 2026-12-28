@@ -3,18 +3,26 @@
 use std::path::{Path, PathBuf};
 use std::sync::mpsc::{self, Receiver, TryRecvError};
 use std::thread;
-use std::time::Duration;
 
 use eframe::egui::{self, RichText};
-use egui_commonmark::{CommonMarkCache, CommonMarkViewer};
+use egui_commonmark::CommonMarkCache;
 
+use super::autosave::Autosave;
 use super::files::{self, FileKind, Listing, ProjectFile};
-use super::notes::{Note, SaveOutcome};
+use super::image_view::{ImageAction, ImageView, Zoom};
+use super::note_editor::{NoteEditor, NoteMode};
+use super::notes;
 use super::store::{Calculation, Project, Store};
+use super::table_editor::TableEditor;
+use super::text_file::TextFile;
 use crate::notice::Notice;
 
-/// How long typing must pause before a note is saved.
-const AUTOSAVE_DELAY: f64 = 1.0;
+/// Which file to go to from the open one.
+#[derive(Clone, Copy)]
+enum Step {
+    Previous,
+    Next,
+}
 
 /// Requests that involve the rest of the app.
 pub enum Event {
@@ -32,6 +40,7 @@ pub struct ProjectsPage {
     dialog: Option<Dialog>,
     markdown: CommonMarkCache,
     had_focus: bool,
+    image_zoom: Zoom,
 }
 
 /// The project in front.
@@ -42,40 +51,16 @@ struct Workspace {
     scan: Option<Receiver<Result<Listing, String>>>,
     filter: String,
     open: OpenItem,
+    /// Brings the open file into view in the list, after moving with the keyboard.
+    reveal_open: bool,
 }
 
 enum OpenItem {
     Calculations,
     Note(NoteEditor),
+    Table(TableEditor),
     Image(ImageView),
     File(ProjectFile),
-}
-
-struct NoteEditor {
-    note: Note,
-    mode: NoteMode,
-    last_edit: f64,
-    trouble: Option<NoteTrouble>,
-}
-
-#[derive(Clone, Copy, PartialEq, Eq)]
-enum NoteMode {
-    Edit,
-    Split,
-    Preview,
-}
-
-enum NoteTrouble {
-    ChangedOnDisk,
-    Failed(String),
-}
-
-struct ImageView {
-    file: ProjectFile,
-    uri: String,
-    bytes: egui::load::Bytes,
-    /// `None` fits the image to the window.
-    zoom: Option<f32>,
 }
 
 enum Dialog {
@@ -122,7 +107,7 @@ impl ProjectsPage {
         Ok(())
     }
 
-    /// Saves the open note. Returns `false` if it needs the user's decision first.
+    /// Saves the open file. Returns `false` if it needs the user's decision first.
     pub fn flush(&mut self) -> bool {
         self.current.as_mut().is_none_or(Workspace::flush)
     }
@@ -137,7 +122,16 @@ impl ProjectsPage {
 
         if let Some(workspace) = &mut self.current {
             workspace.receive_scan();
-            workspace.show(ui, &mut self.dialog, &mut self.markdown, &mut events);
+            if self.dialog.is_none() {
+                workspace.handle_arrow_keys(ui.ctx(), &mut events);
+            }
+            workspace.show(
+                ui,
+                &mut self.dialog,
+                &mut self.markdown,
+                &mut self.image_zoom,
+                &mut events,
+            );
         } else {
             egui::CentralPanel::default().show(ui, |ui| {
                 ui.heading("Projects");
@@ -159,12 +153,12 @@ impl ProjectsPage {
             && let Some(workspace) = &mut self.current
         {
             workspace.start_scan(ctx);
-            if let OpenItem::Note(editor) = &mut workspace.open
-                && !editor.note.is_changed()
-                && editor.trouble.is_none()
-            {
-                // A deleted note stays on screen, and saving it reports the problem.
-                let _ = editor.note.reload();
+            match &mut workspace.open {
+                OpenItem::Note(editor) => {
+                    editor.document.refresh();
+                }
+                OpenItem::Table(editor) => editor.refresh(),
+                _ => {}
             }
         }
         self.had_focus = has_focus;
@@ -194,7 +188,7 @@ impl ProjectsPage {
     }
 
     fn open(&mut self, id: i64, ctx: &egui::Context, store: &Store, events: &mut Vec<Event>) {
-        // A note with a conflict stays in front until the user settles it.
+        // A file with a conflict stays in front until the user settles it.
         if !self.flush() {
             return;
         }
@@ -213,6 +207,7 @@ impl ProjectsPage {
                     scan: None,
                     filter: String::new(),
                     open: OpenItem::Calculations,
+                    reveal_open: false,
                 };
                 workspace.start_scan(ctx);
                 self.current = Some(workspace);
@@ -385,7 +380,7 @@ impl ProjectsPage {
                 *error = Some("Give the note a title".to_owned());
                 DialogResult::KeepOpen
             }
-            Some(true) => match Note::create(&workspace.project.folder, title) {
+            Some(true) => match notes::create(&workspace.project.folder, title) {
                 Ok(note) => {
                     workspace.set_open(
                         ui.ctx(),
@@ -512,21 +507,96 @@ impl Workspace {
     }
 
     fn flush(&mut self) -> bool {
-        match &mut self.open {
-            OpenItem::Note(editor) => editor.save(),
-            _ => true,
-        }
+        self.open.document().is_none_or(Autosave::save)
     }
 
-    /// Replaces what is open, unless the open note can't be saved.
+    /// Replaces what is open, unless the open file can't be saved.
     fn set_open(&mut self, ctx: &egui::Context, item: OpenItem) {
         if !self.flush() {
             return;
         }
         if let OpenItem::Image(view) = &self.open {
-            ctx.forget_image(&view.uri);
+            view.close(ctx);
         }
         self.open = item;
+    }
+
+    fn open_file(&mut self, ctx: &egui::Context, file: ProjectFile, events: &mut Vec<Event>) {
+        let (item, problem) = OpenItem::for_file(file);
+        if let Some(problem) = problem {
+            events.push(Event::Notice(Notice::Problem(problem)));
+        }
+        self.set_open(ctx, item);
+    }
+
+    /// Up and down go through the file list, left and right through the images.
+    fn handle_arrow_keys(&mut self, ctx: &egui::Context, events: &mut Vec<Event>) {
+        if ctx.text_edit_focused() || egui::Popup::is_any_open(ctx) {
+            return;
+        }
+        let pressed = |key| ctx.input_mut(|i| i.consume_key(egui::Modifiers::NONE, key));
+        let step = if pressed(egui::Key::ArrowDown) {
+            Some((Step::Next, None))
+        } else if pressed(egui::Key::ArrowUp) {
+            Some((Step::Previous, None))
+        } else if !matches!(self.open, OpenItem::Image(_)) {
+            None
+        } else if pressed(egui::Key::ArrowRight) {
+            Some((Step::Next, Some(FileKind::Image)))
+        } else if pressed(egui::Key::ArrowLeft) {
+            Some((Step::Previous, Some(FileKind::Image)))
+        } else {
+            None
+        };
+        if let Some((step, kind)) = step {
+            // Otherwise the arrows would also move between the buttons.
+            ctx.memory_mut(|memory| {
+                if let Some(id) = memory.focused() {
+                    memory.surrender_focus(id);
+                }
+            });
+            self.step(ctx, step, kind, events);
+        }
+    }
+
+    /// Opens the next or previous listed file, only of one `kind` if given.
+    fn step(
+        &mut self,
+        ctx: &egui::Context,
+        step: Step,
+        kind: Option<FileKind>,
+        events: &mut Vec<Event>,
+    ) {
+        let files: Vec<&ProjectFile> = self
+            .listed_files()
+            .into_iter()
+            .filter(|file| kind.is_none_or(|kind| file.kind == kind))
+            .collect();
+        let open = self.open.path();
+        let current = files.iter().position(|file| Some(&*file.path) == open);
+        let target = match (step, current) {
+            (Step::Next, Some(index)) => files.get(index + 1),
+            (Step::Previous, Some(index)) => index.checked_sub(1).and_then(|i| files.get(i)),
+            // Nothing in the list is open yet, so start at the top.
+            (_, None) => files.first(),
+        };
+        if let Some(file) = target.map(|file| (*file).clone()) {
+            self.open_file(ctx, file, events);
+            self.reveal_open = true;
+        }
+    }
+
+    /// The files that match the search, in the order they are shown.
+    fn listed_files(&self) -> Vec<&ProjectFile> {
+        let Some(Ok(listing)) = &self.listing else {
+            return Vec::new();
+        };
+        let filter = self.filter.to_lowercase();
+        listing
+            .files
+            .iter()
+            .filter(|file| file.name.to_lowercase().contains(&filter))
+            .collect()
     }
 
     fn show(
@@ -534,6 +604,7 @@ impl Workspace {
         ui: &mut egui::Ui,
         dialog: &mut Option<Dialog>,
         markdown: &mut CommonMarkCache,
+        image_zoom: &mut Zoom,
         events: &mut Vec<Event>,
     ) {
         egui::Panel::top("project-header").show(ui, |ui| {
@@ -556,12 +627,19 @@ impl Workspace {
         egui::Panel::left("project-files")
             .default_size(270.0)
             .show(ui, |ui| self.show_files(ui, dialog, events));
+        let name = self
+            .open
+            .path()
+            .map(|path| path.strip_prefix(&self.project.folder).unwrap_or(path))
+            .map_or_else(String::new, |path| path.display().to_string());
+        let mut image_action = None;
         egui::CentralPanel::default().show(ui, |ui| match &mut self.open {
             OpenItem::Calculations => {
                 show_calculations(ui, &self.calculations, dialog, events);
             }
-            OpenItem::Note(editor) => editor.show(ui, &self.project.folder, markdown),
-            OpenItem::Image(view) => view.show(ui, events),
+            OpenItem::Note(editor) => editor.show(ui, &name, markdown),
+            OpenItem::Table(editor) => editor.show(ui, &name),
+            OpenItem::Image(view) => image_action = view.show(ui, &name, image_zoom),
             OpenItem::File(file) => {
                 ui.heading(&file.name);
                 ui.weak(format!(
@@ -575,6 +653,17 @@ impl Workspace {
                 }
             }
         });
+        let images = Some(FileKind::Image);
+        match image_action {
+            None => {}
+            Some(ImageAction::Previous) => self.step(ui.ctx(), Step::Previous, images, events),
+            Some(ImageAction::Next) => self.step(ui.ctx(), Step::Next, images, events),
+            Some(ImageAction::OpenExternally) => {
+                if let Some(path) = self.open.path() {
+                    open_externally(path, events);
+                }
+            }
+        }
     }
 
     fn show_files(
@@ -629,19 +718,16 @@ impl Workspace {
             ui.weak("Some subfolders couldn't be read.");
         }
 
-        let filter = self.filter.to_lowercase();
-        let shown: Vec<&ProjectFile> = listing
-            .files
-            .iter()
-            .filter(|file| file.name.to_lowercase().contains(&filter))
-            .collect();
+        let no_files = listing.files.is_empty();
+        let shown = self.listed_files();
         let open_path = self.open.path();
+        let is_open = |file: &ProjectFile| open_path == Some(file.path.as_path());
         let mut clicked = None;
         egui::ScrollArea::vertical()
             .auto_shrink(false)
             .show(ui, |ui| {
                 if shown.is_empty() {
-                    ui.weak(if listing.files.is_empty() {
+                    ui.weak(if no_files {
                         "No files yet"
                     } else {
                         "No file matches"
@@ -655,13 +741,15 @@ impl Workspace {
                     ))
                     .id_salt(group[0].kind.title())
                     .default_open(group.len() <= 40)
+                    .open((self.reveal_open && group.iter().any(|f| is_open(f))).then_some(true))
                     .show(ui, |ui| {
                         for file in group {
-                            let selected = open_path == Some(file.path.as_path());
+                            let selected = is_open(file);
                             let row = ui.selectable_label(selected, &file.name);
-                            if row.double_clicked()
-                                && !matches!(file.kind, FileKind::Note | FileKind::Image)
-                            {
+                            if selected && self.reveal_open {
+                                row.scroll_to_me(None);
+                            }
+                            if row.double_clicked() && !file.kind.opens_in_app() {
                                 open_externally(&file.path, events);
                             } else if row.clicked() && !selected {
                                 clicked = Some((*file).clone());
@@ -670,193 +758,51 @@ impl Workspace {
                     });
                 }
             });
+        self.reveal_open = false;
         if let Some(file) = clicked {
-            match OpenItem::for_file(file) {
-                Ok(item) => self.set_open(ui.ctx(), item),
-                Err(error) => events.push(Event::Notice(Notice::Problem(error))),
-            }
+            self.open_file(ui.ctx(), file, events);
         }
     }
 }
 
 impl OpenItem {
-    fn for_file(file: ProjectFile) -> Result<Self, String> {
-        let cannot_read = |e: std::io::Error| format!("Can't read {}: {e}", file.name);
-        Ok(match file.kind {
-            FileKind::Note => {
-                let note = Note::open(&file.path).map_err(cannot_read)?;
-                Self::Note(NoteEditor::new(note, NoteMode::Preview))
+    /// Opens a file in the app if it can be, and says why if it should have been.
+    fn for_file(file: ProjectFile) -> (Self, Option<String>) {
+        let opened = match file.kind {
+            FileKind::Note => TextFile::open(&file.path)
+                .map(|text| Self::Note(NoteEditor::new(text, NoteMode::Preview))),
+            FileKind::Table => {
+                TextFile::open(&file.path).map(|text| Self::Table(TableEditor::new(text)))
             }
-            FileKind::Image => {
-                let bytes = std::fs::read(&file.path).map_err(cannot_read)?;
-                Self::Image(ImageView {
-                    uri: format!("bytes://{}", file.path.display()),
-                    bytes: bytes.into(),
-                    file,
-                    zoom: None,
-                })
-            }
-            _ => Self::File(file),
-        })
+            FileKind::Image => ImageView::open(&file.path).map(Self::Image),
+            _ => return (Self::File(file), None),
+        };
+        opened.map_or_else(
+            |error| {
+                let problem = format!("Can't read {}: {error}", file.name);
+                (Self::File(file), Some(problem))
+            },
+            |item| (item, None),
+        )
+    }
+
+    /// The file being edited, if this is one.
+    fn document(&mut self) -> Option<&mut Autosave> {
+        match self {
+            Self::Note(editor) => Some(&mut editor.document),
+            Self::Table(editor) => Some(&mut editor.document),
+            Self::Calculations | Self::Image(_) | Self::File(_) => None,
+        }
     }
 
     fn path(&self) -> Option<&Path> {
         match self {
             Self::Calculations => None,
-            Self::Note(editor) => Some(editor.note.path()),
-            Self::Image(view) => Some(&view.file.path),
+            Self::Note(editor) => Some(editor.document.file.path()),
+            Self::Table(editor) => Some(editor.document.file.path()),
+            Self::Image(view) => Some(view.path()),
             Self::File(file) => Some(&file.path),
         }
-    }
-}
-
-impl NoteEditor {
-    fn new(note: Note, mode: NoteMode) -> Self {
-        Self {
-            note,
-            mode,
-            last_edit: 0.0,
-            trouble: None,
-        }
-    }
-
-    /// Returns whether the note is safely on disk.
-    fn save(&mut self) -> bool {
-        self.trouble = match self.note.save() {
-            Ok(SaveOutcome::Saved) => None,
-            Ok(SaveOutcome::ChangedOnDisk) => Some(NoteTrouble::ChangedOnDisk),
-            Err(error) => Some(NoteTrouble::Failed(error.to_string())),
-        };
-        self.trouble.is_none()
-    }
-
-    fn show(&mut self, ui: &mut egui::Ui, folder: &Path, markdown: &mut CommonMarkCache) {
-        let name = self.note.path().strip_prefix(folder);
-        let name = name.unwrap_or(self.note.path()).display().to_string();
-        ui.horizontal(|ui| {
-            ui.label(RichText::new(name).strong());
-            ui.selectable_value(&mut self.mode, NoteMode::Edit, "Edit");
-            ui.selectable_value(&mut self.mode, NoteMode::Split, "Both");
-            ui.selectable_value(&mut self.mode, NoteMode::Preview, "Preview");
-            ui.weak(if self.note.is_changed() {
-                "Not saved yet"
-            } else {
-                "Saved"
-            });
-        });
-        self.show_trouble(ui);
-        ui.separator();
-
-        let changed = match self.mode {
-            NoteMode::Edit => self.show_editor(ui),
-            NoteMode::Preview => self.show_preview(ui, markdown),
-            NoteMode::Split => ui.columns(2, |columns| {
-                let edited = self.show_editor(&mut columns[0]);
-                let ticked = self.show_preview(&mut columns[1], markdown);
-                edited || ticked
-            }),
-        };
-
-        let now = ui.input(|i| i.time);
-        if changed {
-            self.last_edit = now;
-        }
-        if self.note.is_changed() && self.trouble.is_none() {
-            let remaining = self.last_edit + AUTOSAVE_DELAY - now;
-            if remaining <= 0.0 {
-                self.save();
-            } else {
-                ui.ctx()
-                    .request_repaint_after(Duration::from_secs_f64(remaining));
-            }
-        }
-    }
-
-    fn show_trouble(&mut self, ui: &mut egui::Ui) {
-        let message = match &self.trouble {
-            None => return,
-            Some(NoteTrouble::ChangedOnDisk) => {
-                "Another program changed or deleted this file. Which version do you want?"
-                    .to_owned()
-            }
-            Some(NoteTrouble::Failed(error)) => format!("Can't save this note: {error}"),
-        };
-        ui.colored_label(ui.visuals().error_fg_color, message);
-        ui.horizontal(|ui| {
-            if matches!(self.trouble, Some(NoteTrouble::ChangedOnDisk)) {
-                let result = if ui.button("Keep what's here").clicked() {
-                    self.note.overwrite()
-                } else if ui.button("Load the file from disk").clicked() {
-                    self.note.reload()
-                } else {
-                    return;
-                };
-                self.trouble = result.err().map(|e| NoteTrouble::Failed(e.to_string()));
-            } else if ui.button("Try again").clicked() {
-                self.save();
-            }
-        });
-    }
-
-    fn show_editor(&mut self, ui: &mut egui::Ui) -> bool {
-        egui::ScrollArea::vertical()
-            .id_salt("note-editor")
-            .auto_shrink(false)
-            .show(ui, |ui| {
-                ui.add_sized(
-                    ui.available_size(),
-                    egui::TextEdit::multiline(&mut self.note.text)
-                        .code_editor()
-                        .desired_width(f32::INFINITY),
-                )
-                .changed()
-            })
-            .inner
-    }
-
-    /// Returns whether a checkbox in the note was ticked.
-    fn show_preview(&mut self, ui: &mut egui::Ui, markdown: &mut CommonMarkCache) -> bool {
-        egui::ScrollArea::vertical()
-            .id_salt("note-preview")
-            .auto_shrink(false)
-            .show(ui, |ui| {
-                CommonMarkViewer::new()
-                    .show_mut(ui, markdown, &mut self.note.text)
-                    .response
-                    .changed()
-            })
-            .inner
-    }
-}
-
-impl ImageView {
-    fn show(&mut self, ui: &mut egui::Ui, events: &mut Vec<Event>) {
-        ui.horizontal(|ui| {
-            ui.label(RichText::new(&self.file.name).strong());
-            if ui.selectable_label(self.zoom.is_none(), "Fit").clicked() {
-                self.zoom = None;
-            }
-            for (label, zoom) in [("100%", 1.0), ("200%", 2.0), ("400%", 4.0)] {
-                if ui
-                    .selectable_label(self.zoom == Some(zoom), label)
-                    .clicked()
-                {
-                    self.zoom = Some(zoom);
-                }
-            }
-            if ui.button("Open in its own app").clicked() {
-                open_externally(&self.file.path, events);
-            }
-        });
-        ui.separator();
-        let image = egui::Image::from_bytes(self.uri.clone(), self.bytes.clone())
-            .show_loading_spinner(true);
-        egui::ScrollArea::both()
-            .auto_shrink(false)
-            .show(ui, |ui| match self.zoom {
-                None => ui.add(image.max_size(ui.available_size())),
-                Some(zoom) => ui.add(image.fit_to_original_size(zoom)),
-            });
     }
 }
 

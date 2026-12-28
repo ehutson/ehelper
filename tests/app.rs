@@ -161,6 +161,70 @@ fn every_calculator_can_be_shown() {
     }
 }
 
+fn press(window: &mut Window, key: egui::Key) {
+    window.key_press(key);
+    window.run_steps(3);
+}
+
+#[test]
+fn arrow_keys_go_through_files_and_images() {
+    let (data, folder) = (tempfile::tempdir().unwrap(), tempfile::tempdir().unwrap());
+    let svg = "<svg xmlns='http://www.w3.org/2000/svg' width='400' height='800'/>";
+    for name in ["a.svg", "b.svg"] {
+        fs::write(folder.path().join(name), svg).unwrap();
+    }
+    fs::write(folder.path().join("z.txt"), "").unwrap();
+    let mut app = window(data.path());
+    add_project(&mut app, folder.path(), "Fuzz");
+    wait_for(&mut app, "a.svg");
+    // The list and the open file both show the name.
+    let is_open = |app: &Window, name: &str| app.query_all_by_label(name).count() == 2;
+
+    press(&mut app, egui::Key::ArrowDown);
+    assert!(is_open(&app, "a.svg"));
+    click(&mut app, "Fit width");
+    press(&mut app, egui::Key::ArrowRight);
+    assert!(is_open(&app, "b.svg"));
+    press(&mut app, egui::Key::ArrowRight);
+    assert!(is_open(&app, "b.svg"), "right stays within the images");
+    press(&mut app, egui::Key::ArrowDown);
+    assert!(is_open(&app, "z.txt"));
+    press(&mut app, egui::Key::ArrowUp);
+    click(&mut app, "Previous");
+    assert!(is_open(&app, "a.svg"));
+}
+
+#[test]
+fn csv_edits_are_saved_and_can_be_undone() {
+    let (data, folder) = (tempfile::tempdir().unwrap(), tempfile::tempdir().unwrap());
+    let path = folder.path().join("bom.csv");
+    fs::write(&path, "Ref,Value\nR1,4k7\nR2,10k\n").unwrap();
+    let mut app = window(data.path());
+    add_project(&mut app, folder.path(), "Fuzz");
+    wait_for(&mut app, "bom.csv");
+    click(&mut app, "bom.csv");
+
+    type_into(&mut app, "B2", "47k, 1%");
+    press(&mut app, egui::Key::Enter);
+    app.get_by_role_and_label(Role::TextInput, "B3")
+        .type_text("0");
+    app.run_steps(3);
+    // The arrow keys belong to the cell while it is being typed in.
+    press(&mut app, egui::Key::ArrowDown);
+    click(&mut app, "Add row");
+    click(&mut app, "Calculators");
+    let edited = "Ref,Value\nR1,\"47k, 1%\"\nR2,10k0\n,\n";
+    assert_eq!(fs::read_to_string(&path).unwrap(), edited);
+
+    click(&mut app, "Projects");
+    for _ in 0..3 {
+        click(&mut app, "Undo");
+    }
+    click(&mut app, "Calculators");
+    let original = "Ref,Value\nR1,4k7\nR2,10k\n";
+    assert_eq!(fs::read_to_string(&path).unwrap(), original);
+}
+
 #[test]
 fn typing_a_part_number_shows_its_pins() {
     let data = tempfile::tempdir().unwrap();

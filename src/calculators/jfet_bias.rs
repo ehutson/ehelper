@@ -1,8 +1,9 @@
 //! Self-biased common-source JFET stage, as in J201 and 2N5457 preamps.
 
+use super::circuit::{Circuit, Side, Symbol, field, named, text};
 use super::engine::{Calculator, Field, InputError, Inputs, Outcome, to_db};
 use super::series::Series;
-use crate::units::{AMP, DECIBEL, OHM, RATIO, SIEMENS, VOLT};
+use crate::units::{self, AMP, DECIBEL, OHM, RATIO, SIEMENS, VOLT};
 
 pub const CALCULATOR: Calculator = Calculator {
     id: "jfet-bias",
@@ -25,6 +26,7 @@ pub const CALCULATOR: Calculator = Calculator {
         Field::quantity("load", "Load", OHM, "").hint("Leave empty for no load."),
     ],
     presets: &[],
+    circuit: Some(circuit),
     compute,
 };
 
@@ -93,6 +95,78 @@ fn compute(inputs: &Inputs) -> Result<Outcome, InputError> {
         "JFETs vary so much that a trimmer for the drain resistor is usually the practical choice.",
     );
     Ok(outcome)
+}
+
+fn circuit(inputs: &Inputs) -> Circuit {
+    let mut circuit = Circuit::default();
+    circuit
+        .plain(Symbol::Jfet { gate: [6.0, 6.0] })
+        .input([0.0, 6.0])
+        .wire(&[[0.0, 6.0], [6.0, 6.0]])
+        .join([4.0, 6.0])
+        .part(
+            Symbol::Resistor {
+                a: [4.0, 6.0],
+                b: [4.0, 12.0],
+            },
+            Side::Left,
+            [text("about 1 MΩ")],
+        )
+        .ground([4.0, 12.0])
+        .part(
+            Symbol::Supply { at: [8.0, 0.0] },
+            Side::Above,
+            [field("vdd")],
+        )
+        .part(
+            Symbol::Resistor {
+                a: [8.0, 0.0],
+                b: [8.0, 4.0],
+            },
+            Side::Right,
+            [field("rd")],
+        )
+        .wire(&[[8.0, 4.0], [17.0, 4.0]])
+        .join([8.0, 4.0])
+        .output([17.0, 4.0]);
+    if !inputs.is_blank("load") {
+        circuit
+            .join([15.0, 4.0])
+            .part(
+                Symbol::Resistor {
+                    a: [15.0, 4.0],
+                    b: [15.0, 8.0],
+                },
+                Side::Right,
+                [named("load", "load")],
+            )
+            .ground([15.0, 8.0]);
+    }
+    if units::parse(inputs.choice("rs"), OHM) == Ok(0.0) {
+        circuit.wire(&[[8.0, 8.0], [8.0, 12.0]]).ground([8.0, 12.0]);
+        return circuit;
+    }
+    circuit
+        .part(
+            Symbol::Resistor {
+                a: [8.0, 8.0],
+                b: [8.0, 12.0],
+            },
+            Side::Left,
+            [field("rs")],
+        )
+        .ground([8.0, 12.0]);
+    if inputs.choice("bypass") == "yes" {
+        circuit
+            .wire(&[[8.0, 8.0], [10.5, 8.0]])
+            .join([8.0, 8.0])
+            .plain(Symbol::Capacitor {
+                a: [10.5, 8.0],
+                b: [10.5, 12.0],
+            })
+            .ground([10.5, 12.0]);
+    }
+    circuit
 }
 
 #[cfg(test)]

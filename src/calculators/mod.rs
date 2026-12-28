@@ -1,8 +1,11 @@
 //! Calculators for solid-state audio and pedal work.
 //!
 //! To add one, describe it as a [`Calculator`] in its own file and list it in [`ALL`].
+//! Give it a circuit diagram if it is about a circuit.
 
 mod bjt_bias;
+mod circuit;
+mod circuit_ui;
 mod divider;
 mod engine;
 mod filter;
@@ -18,7 +21,7 @@ mod standard_values;
 mod tone_stack;
 pub mod ui;
 
-pub use engine::{Calculator, Inputs, ResultLine};
+pub use engine::{Calculator, Field, Inputs, ResultLine};
 pub use series::Series;
 
 /// Every calculator, in menu order. Those that share a category are next to each other.

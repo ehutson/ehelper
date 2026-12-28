@@ -1,5 +1,6 @@
 //! Passive tone controls found in guitar amps and pedals.
 
+use super::circuit::{Circuit, Side, Symbol, field, named};
 use super::engine::{Calculator, Curve, Field, InputError, Inputs, Outcome, Preset, to_db};
 use super::network::{GROUND, Network};
 use crate::units::{self, DECIBEL, FARAD, OHM, PERCENT};
@@ -70,6 +71,7 @@ pub const FENDER_MARSHALL: Calculator = Calculator {
             ],
         },
     ],
+    circuit: Some(fender_marshall_circuit),
     compute: fender_marshall,
 };
 
@@ -145,6 +147,7 @@ pub const BIG_MUFF: Calculator = Calculator {
             ],
         },
     ],
+    circuit: Some(big_muff_circuit),
     compute: big_muff,
 };
 
@@ -201,6 +204,7 @@ pub const BAXANDALL: Calculator = Calculator {
         Field::quantity("load", "Load", OHM, "1M"),
     ],
     presets: &[],
+    circuit: Some(baxandall_circuit),
     compute: baxandall,
 };
 
@@ -276,6 +280,284 @@ fn describe(curve: Curve) -> Outcome {
     }
     outcome.response.push(curve);
     outcome
+}
+
+fn fender_marshall_circuit(_: &Inputs) -> Circuit {
+    let mut circuit = Circuit::default();
+    circuit
+        .input([0.0, 3.0])
+        .part(
+            Symbol::Resistor {
+                a: [0.0, 3.0],
+                b: [5.0, 3.0],
+            },
+            Side::Above,
+            [named("source", "source")],
+        )
+        .part(
+            Symbol::Capacitor {
+                a: [5.0, 3.0],
+                b: [11.0, 3.0],
+            },
+            Side::Above,
+            [field("c1")],
+        )
+        .part(
+            Symbol::Resistor {
+                a: [5.0, 3.0],
+                b: [5.0, 8.0],
+            },
+            Side::Left,
+            [field("slope")],
+        )
+        .part(
+            Symbol::Capacitor {
+                a: [5.0, 8.0],
+                b: [11.0, 8.0],
+            },
+            Side::Below,
+            [field("c2")],
+        )
+        .wire(&[[5.0, 8.0], [5.0, 14.0]])
+        .part(
+            Symbol::Capacitor {
+                a: [5.0, 14.0],
+                b: [9.8, 14.0],
+            },
+            Side::Below,
+            [field("c3")],
+        )
+        .part(
+            Symbol::Pot {
+                a: [11.0, 3.0],
+                b: [11.0, 8.0],
+                wiper: [12.2, 5.5],
+            },
+            Side::Left,
+            [named("Treble", "treble"), field("rt")],
+        )
+        // The bass control only uses its wiper and one end.
+        .part(
+            Symbol::Pot {
+                a: [11.0, 12.0],
+                b: [11.0, 8.0],
+                wiper: [12.2, 10.0],
+            },
+            Side::Right,
+            [named("Bass", "bass"), field("rb")],
+        )
+        .wire(&[[12.2, 10.0], [12.2, 12.0], [11.0, 12.0]])
+        .part(
+            Symbol::Pot {
+                a: [11.0, 12.0],
+                b: [11.0, 16.0],
+                wiper: [9.8, 14.0],
+            },
+            Side::Right,
+            [named("Middle", "mid"), field("rm")],
+        )
+        .ground([11.0, 16.0])
+        .wire(&[[12.2, 5.5], [20.0, 5.5]])
+        .join([18.0, 5.5])
+        .output([20.0, 5.5])
+        .part(
+            Symbol::Resistor {
+                a: [18.0, 5.5],
+                b: [18.0, 10.0],
+            },
+            Side::Right,
+            [named("load", "load")],
+        )
+        .ground([18.0, 10.0]);
+    circuit
+}
+
+fn big_muff_circuit(_: &Inputs) -> Circuit {
+    let mut circuit = Circuit::default();
+    circuit
+        .input([0.0, 5.0])
+        .part(
+            Symbol::Resistor {
+                a: [0.0, 5.0],
+                b: [5.0, 5.0],
+            },
+            Side::Above,
+            [named("source", "source")],
+        )
+        .wire(&[[5.0, 5.0], [5.0, 2.0]])
+        .wire(&[[5.0, 5.0], [5.0, 8.0]])
+        .join([5.0, 5.0])
+        .part(
+            Symbol::Capacitor {
+                a: [5.0, 2.0],
+                b: [11.0, 2.0],
+            },
+            Side::Above,
+            [field("c2")],
+        )
+        .part(
+            Symbol::Resistor {
+                a: [5.0, 8.0],
+                b: [11.0, 8.0],
+            },
+            Side::Below,
+            [field("r1")],
+        )
+        .part(
+            Symbol::Pot {
+                a: [11.0, 2.0],
+                b: [11.0, 8.0],
+                wiper: [12.2, 5.0],
+            },
+            Side::Left,
+            [named("Tone", "tone"), field("pot")],
+        )
+        .part(
+            Symbol::Capacitor {
+                a: [11.0, 8.0],
+                b: [11.0, 12.0],
+            },
+            Side::Right,
+            [field("c1")],
+        )
+        .ground([11.0, 12.0])
+        .part(
+            Symbol::Resistor {
+                a: [11.0, 2.0],
+                b: [16.0, 2.0],
+            },
+            Side::Above,
+            [field("r2")],
+        )
+        .wire(&[[16.0, 2.0], [16.0, 2.6]])
+        .ground([16.0, 2.6])
+        .wire(&[[12.2, 5.0], [20.0, 5.0]])
+        .join([18.0, 5.0])
+        .output([20.0, 5.0])
+        .part(
+            Symbol::Resistor {
+                a: [18.0, 5.0],
+                b: [18.0, 9.5],
+            },
+            Side::Right,
+            [named("load", "load")],
+        )
+        .ground([18.0, 9.5]);
+    circuit
+}
+
+fn baxandall_circuit(_: &Inputs) -> Circuit {
+    let mut circuit = Circuit::default();
+    circuit
+        .input([0.0, 1.0])
+        .part(
+            Symbol::Resistor {
+                a: [0.0, 1.0],
+                b: [5.0, 1.0],
+            },
+            Side::Above,
+            [named("source", "source")],
+        )
+        .wire(&[[5.0, 1.0], [19.0, 1.0]])
+        .join([6.0, 1.0])
+        .part(
+            Symbol::Resistor {
+                a: [6.0, 1.0],
+                b: [6.0, 5.0],
+            },
+            Side::Left,
+            [field("r1")],
+        )
+        .part(
+            Symbol::Pot {
+                a: [6.0, 5.0],
+                b: [6.0, 11.0],
+                wiper: [7.2, 8.0],
+            },
+            Side::Left,
+            [named("Bass", "bass"), field("rb")],
+        )
+        .part(
+            Symbol::Resistor {
+                a: [6.0, 11.0],
+                b: [6.0, 15.0],
+            },
+            Side::Left,
+            [field("r2")],
+        )
+        .ground([6.0, 15.0])
+        .wire(&[[6.0, 5.0], [9.0, 5.0]])
+        .wire(&[[6.0, 11.0], [9.0, 11.0]])
+        .wire(&[[7.2, 8.0], [9.0, 8.0]])
+        .part(
+            Symbol::Capacitor {
+                a: [9.0, 5.0],
+                b: [9.0, 8.0],
+            },
+            Side::Right,
+            [field("c1")],
+        )
+        .part(
+            Symbol::Capacitor {
+                a: [9.0, 8.0],
+                b: [9.0, 11.0],
+            },
+            Side::Right,
+            [field("c2")],
+        )
+        .wire(&[[9.0, 8.0], [13.0, 8.0], [13.0, 12.0]])
+        .join([9.0, 8.0])
+        // This line passes under the treble pot without touching it.
+        .part(
+            Symbol::Resistor {
+                a: [13.0, 12.0],
+                b: [18.0, 12.0],
+            },
+            Side::Below,
+            [field("r3")],
+        )
+        .wire(&[[18.0, 12.0], [21.5, 12.0], [21.5, 8.0]])
+        .part(
+            Symbol::Capacitor {
+                a: [19.0, 1.0],
+                b: [19.0, 5.0],
+            },
+            Side::Right,
+            [field("c3")],
+        )
+        .part(
+            Symbol::Pot {
+                a: [19.0, 5.0],
+                b: [19.0, 11.0],
+                wiper: [20.2, 8.0],
+            },
+            Side::Left,
+            [named("Treble", "treble"), field("rt")],
+        )
+        .wire(&[[19.0, 11.0], [19.0, 13.0]])
+        .part(
+            Symbol::Capacitor {
+                a: [19.0, 13.0],
+                b: [19.0, 16.0],
+            },
+            Side::Right,
+            [field("c4")],
+        )
+        .ground([19.0, 16.0])
+        .wire(&[[20.2, 8.0], [25.0, 8.0]])
+        .join([21.5, 8.0])
+        .join([23.0, 8.0])
+        .output([25.0, 8.0])
+        .part(
+            Symbol::Resistor {
+                a: [23.0, 8.0],
+                b: [23.0, 12.5],
+            },
+            Side::Right,
+            [named("load", "load")],
+        )
+        .ground([23.0, 12.5]);
+    circuit
 }
 
 #[cfg(test)]

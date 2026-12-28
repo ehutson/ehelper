@@ -1,8 +1,14 @@
 //! Projects: a folder on disk with its files, notes and saved calculations.
 
+mod autosave;
 mod files;
+mod image_view;
+mod note_editor;
 mod notes;
 mod store;
+mod table;
+mod table_editor;
+mod text_file;
 pub mod ui;
 
 pub use store::{Calculation, Draft, Project, Store, StoreError};
