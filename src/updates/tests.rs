@@ -1,7 +1,9 @@
 //! Checks what is found and offered on computers with different things installed.
 
 use std::collections::HashMap;
+use std::io::{Cursor, Read};
 use std::path::PathBuf;
+use std::process::Command;
 
 use super::installed::{Installed, Source};
 use super::system::System;
@@ -60,6 +62,10 @@ impl System for Fake {
         let page = self.pages.iter().find(|(part, _)| url.contains(part));
         page.map(|(_, text)| (*text).to_owned())
             .ok_or_else(|| "offline".to_owned())
+    }
+
+    fn open(&self, url: &str, _accept: &str) -> Result<Box<dyn Read>, String> {
+        Ok(Box::new(Cursor::new(self.download(url)?)))
     }
 
     fn ubuntu(&self) -> Option<String> {
@@ -221,6 +227,95 @@ fn reads_the_newest_releases() {
     assert!(online::kicad(&system).unwrap_err().contains("gitlab.com"));
 }
 
+/// The checksum is that of the word `installer`.
+fn releases() -> String {
+    let deb = format!("_{}.deb", online::processor(std::env::consts::ARCH));
+    let release = |tag: &str, early: bool, assets: &str| {
+        format!(r#"{{"tag_name":"{tag}","draft":false,"prerelease":{early},"assets":[{assets}]}}"#)
+    };
+    let asset = |id: u32| {
+        format!(r#"{{"id":{id},"name":"ehelper_1{deb}","size":9,"digest":"sha256:{SHA256}"}}"#)
+    };
+    let other = r#"{"id":9,"name":"ehelper_1_other.deb","size":9,"digest":null}"#;
+    let all = [
+        release("v99.4.0", false, ""),
+        release("v99.3.0", false, other),
+        release("v99.2.0", true, &asset(5)),
+        release("v99.0.9", false, &asset(3)),
+        release("v99.0.10", false, &format!("{other},{}", asset(4))),
+    ];
+    format!("[{}]", all.join(","))
+}
+const SHA256: &str = "9c0d294c05fc1d88d698034609bb81c0c69196327594e4c69d2915c80fd9850c";
+
+#[test]
+fn the_newest_ehelper_with_an_installer_is_offered() {
+    let releases: &'static str = releases().leak();
+    let mut system = Fake {
+        pages: vec![("assets/4", "installer"), ("/releases", releases)],
+        ..Fake::default()
+    }
+    .prints(
+        "apt-cache policy ehelper",
+        "ehelper:\n  Installed: 0.15.0-1\n  Candidate: 0.15.0-1\n",
+    );
+    let package = own::newest(&system).unwrap().unwrap();
+    assert_eq!(package.version, version("99.0.10"));
+
+    let installed = Installed::find(Tool::Ehelper, &system);
+    let offered = own::offer(&installed, Some(&package)).unwrap();
+    assert_eq!(offered.version, package.version);
+    // Once it is installed, there is nothing left to offer.
+    system = system.prints("apt-cache policy ehelper", "  Installed: 99.0.10-1\n");
+    let installed = Installed::find(Tool::Ehelper, &system);
+    assert_eq!(own::offer(&installed, Some(&package)), None);
+
+    let file = own::download(&package, &system).unwrap();
+    assert_eq!(std::fs::read(&file).unwrap(), b"installer");
+    system.pages[0].1 = "instal";
+    assert!(own::download(&package, &system).is_err());
+
+    system.pages = vec![("/releases", "[]")];
+    assert_eq!(own::newest(&system), Ok(None));
+    system.pages.clear();
+    assert!(own::newest(&system).unwrap_err().contains("api.github.com"));
+}
+
+#[test]
+fn a_changed_installer_is_not_installed() {
+    let releases: &'static str = releases().leak();
+    let system = Fake {
+        pages: vec![("/releases", releases)],
+        ..Fake::default()
+    };
+    let package = own::newest(&system).unwrap().unwrap();
+    let folder = tempfile::tempdir().unwrap();
+    let file = folder.path().join("it's here.deb");
+    // Shows the file instead of installing it.
+    let run = || {
+        let command = own::commands(&package, &file).unwrap().pop().unwrap();
+        let shows = command.replace("apt-get install -y --no-remove", "cat");
+        assert_ne!(shows, command);
+        let script = format!("set -e\n{shows}");
+        let output = Command::new("sh").args(["-c", &script]).output().unwrap();
+        let text = String::from_utf8(output.stdout).unwrap();
+        (output.status.success(), text.contains("installer"))
+    };
+    std::fs::write(&file, "installer").unwrap();
+    assert_eq!(run(), (true, true));
+    std::fs::write(&file, "something").unwrap();
+    assert_eq!(run(), (false, false));
+
+    // It is put in a command for the administrator, so it can't be just anything.
+    let odd = releases.replace(SHA256, "$(reboot)");
+    let system = Fake {
+        pages: vec![("/releases", odd.leak())],
+        ..Fake::default()
+    };
+    let package = own::newest(&system).unwrap().unwrap();
+    assert!(own::commands(&package, &file).is_err());
+}
+
 /// Asks the real servers. Run it with `cargo test asks_the_real_servers -- --ignored`.
 #[test]
 #[ignore = "needs the internet"]
@@ -228,6 +323,8 @@ fn asks_the_real_servers() {
     let system = system::ThisComputer;
     let ngspice = online::ngspice(&system).unwrap();
     assert!(ngspice >= version("47"), "{ngspice}");
+    // There may be no release yet.
+    own::newest(&system).unwrap();
     let kicad = online::kicad(&system).unwrap();
     assert!(kicad.latest >= version("10.0.9"), "{kicad:?}");
     assert!(kicad.package.is_some(), "{kicad:?}");

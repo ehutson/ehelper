@@ -1,14 +1,18 @@
-//! The page about KiCad and ngspice updates.
+//! The page about updates of ehelper, KiCad and ngspice.
 
 use std::path::Path;
 use std::sync::Arc;
+use std::sync::mpsc::{self, Receiver, TryRecvError};
+use std::thread;
 use std::time::Duration;
 
 use eframe::egui::{self, RichText};
+use tempfile::TempPath;
 
 use super::check::Checker;
 use super::install::{Installation, Outcome};
 use super::installed::{Installed, Source};
+use super::own;
 use super::system::System;
 use super::version::Version;
 use super::{NGSPICE_THAT_WORKS, Offer, Tool, VIEWER_KNOWS_KICAD};
@@ -16,20 +20,32 @@ use super::{NGSPICE_THAT_WORKS, Offer, Tool, VIEWER_KNOWS_KICAD};
 const WIDTH: f32 = 720.0;
 
 pub struct UpdatesPage {
+    system: Arc<dyn System>,
     checker: Checker,
     has_started: bool,
+    download: Option<Download>,
     installation: Option<Installation>,
     problem: Option<String>,
+    wants_restart: bool,
+}
+
+/// An installer on its way here, to be installed as soon as it is complete.
+struct Download {
+    offer: Offer,
+    file: Receiver<Result<TempPath, String>>,
 }
 
 impl UpdatesPage {
     /// The file keeps the answers between starts.
     pub fn new(system: Arc<dyn System>, file: &Path) -> Self {
         Self {
-            checker: Checker::new(system, file),
+            checker: Checker::new(Arc::clone(&system), file),
+            system,
             has_started: false,
+            download: None,
             installation: None,
             problem: None,
+            wants_restart: false,
         }
     }
 
@@ -40,12 +56,46 @@ impl UpdatesPage {
             self.checker.start(wake(ctx));
         }
         self.checker.receive();
+        self.receive_download();
         if let Some(installation) = &mut self.installation {
             if installation.has_just_ended() {
                 self.checker.look(false, wake(ctx));
             } else if installation.outcome.is_none() {
                 ctx.request_repaint_after(Duration::from_millis(300));
             }
+        }
+    }
+
+    /// Whether to start the new version once the window is closed.
+    pub fn wants_restart(&self) -> bool {
+        self.wants_restart
+    }
+
+    /// The window stays open after all.
+    pub fn cancel_restart(&mut self) {
+        self.wants_restart = false;
+    }
+
+    fn receive_download(&mut self) {
+        let Some(download) = &self.download else {
+            return;
+        };
+        let file = match download.file.try_recv() {
+            Ok(file) => file,
+            Err(TryRecvError::Empty) => return,
+            Err(TryRecvError::Disconnected) => Err("The download stopped".to_owned()),
+        };
+        let mut offer = self.download.take().expect("it was there above").offer;
+        let start = || {
+            let file = file?;
+            if let Some(package) = &offer.package {
+                offer.commands = own::commands(package, &file)?;
+            }
+            Installation::start(offer, Some(file)).map_err(|error| error.to_string())
+        };
+        match start() {
+            Ok(installation) => self.installation = Some(installation),
+            Err(problem) => self.problem = Some(problem),
         }
     }
 
@@ -63,7 +113,7 @@ impl UpdatesPage {
                 .auto_shrink(false)
                 .show(ui, |ui| {
                     ui.set_max_width(WIDTH);
-                    ui.heading("KiCad and ngspice");
+                    ui.heading("Updates");
                     ui.add_space(4.0);
                     self.show_check(ui);
                     for tool in Tool::ALL {
@@ -79,7 +129,7 @@ impl UpdatesPage {
 
     fn show_check(&mut self, ui: &mut egui::Ui) {
         ui.horizontal(|ui| {
-            let is_free = !self.checker.is_running() && !self.is_installing();
+            let is_free = !self.checker.is_running() && !self.is_busy();
             if ui
                 .add_enabled(is_free, egui::Button::new("Check now"))
                 .clicked()
@@ -104,7 +154,9 @@ impl UpdatesPage {
             "Check once a day when ehelper starts",
         );
         if automatic
-            .on_hover_text("Asks gitlab.com, launchpad.net and sourceforge.net for version numbers")
+            .on_hover_text(
+                "Asks github.com, gitlab.com, launchpad.net and sourceforge.net for version numbers",
+            )
             .changed()
         {
             self.problem = self.checker.save().err().map(|error| error.to_string());
@@ -131,6 +183,9 @@ impl UpdatesPage {
                     Some(copy) => {
                         ui.label(format!("{} ({})", copy.version, copy.source.name()));
                     }
+                    None if tool == Tool::Ehelper => {
+                        ui.label(format!("{} (not from a package)", own::running()));
+                    }
                     None => {
                         ui.label("No");
                     }
@@ -151,6 +206,23 @@ impl UpdatesPage {
             ));
         }
         ui.add_space(4.0);
+
+        if tool == Tool::Ehelper
+            && let Some(copy) = installed.copies.first()
+            && copy.version > own::running()
+        {
+            ui.horizontal(|ui| {
+                ui.label(format!(
+                    "{} is ready. You are still using {}.",
+                    copy.version,
+                    own::running()
+                ));
+                if ui.button("Restart ehelper").clicked() {
+                    self.wants_restart = true;
+                    ui.ctx().send_viewport_cmd(egui::ViewportCommand::Close);
+                }
+            });
+        }
 
         let offer = self.checker.offer(tool);
         if let Some(advice) = advice(tool, installed, latest, offer.as_ref()) {
@@ -189,9 +261,23 @@ impl UpdatesPage {
                 );
             }
         }
-        let is_free = !self.is_installing() && !self.checker.is_running();
+        if self.is_downloading() && offer.package.is_some() {
+            ui.horizontal(|ui| {
+                ui.spinner();
+                ui.label(format!("Downloading ehelper {}…", offer.version));
+            });
+            return;
+        }
+        let is_free = !self.is_busy() && !self.checker.is_running();
         let name = format!("{verb} {} {}", offer.tool.name(), offer.version);
         let button = ui.add_enabled(is_free, egui::Button::new(name));
+        if let Some(package) = offer.package.clone() {
+            ui.weak("Downloads it from GitHub. Then Ubuntu asks for your password to install it.");
+            if button.clicked() {
+                self.start_download(ui.ctx(), offer, package);
+            }
+            return;
+        }
         let commands: Vec<String> = offer.commands.iter().map(|c| format!("sudo {c}")).collect();
         let commands = commands.join("\n");
         ui.push_id(offer.tool.name(), |ui| {
@@ -204,7 +290,7 @@ impl UpdatesPage {
             });
         });
         if button.clicked() {
-            match Installation::start(offer) {
+            match Installation::start(offer, None) {
                 Ok(installation) => {
                     self.installation = Some(installation);
                     self.problem = None;
@@ -212,6 +298,28 @@ impl UpdatesPage {
                 Err(error) => self.problem = Some(error.to_string()),
             }
         }
+    }
+
+    fn start_download(&mut self, ctx: &egui::Context, offer: Offer, package: own::Package) {
+        let (sender, file) = mpsc::channel();
+        let system = Arc::clone(&self.system);
+        let wake = wake(ctx);
+        thread::spawn(move || {
+            // Fails when the app was closed.
+            let _ = sender.send(own::download(&package, &*system));
+            wake();
+        });
+        self.download = Some(Download { offer, file });
+        self.installation = None;
+        self.problem = None;
+    }
+
+    fn is_busy(&self) -> bool {
+        self.is_downloading() || self.is_installing()
+    }
+
+    fn is_downloading(&self) -> bool {
+        self.download.is_some()
     }
 
     fn is_installing(&self) -> bool {
@@ -233,6 +341,10 @@ fn advice(
     offer: Option<&Offer>,
 ) -> Option<String> {
     let latest = latest?;
+    // Those without an installer aren't looked at, and no offer means it is the newest.
+    if tool == Tool::Ehelper {
+        return offer.is_none().then(|| "Up to date.".to_owned());
+    }
     let name = tool.name();
     let copy = installed.copies.first();
     if copy.is_some_and(|copy| copy.version >= *latest) {

@@ -1,5 +1,7 @@
 //! The window: switches between the features and passes requests between them.
 
+use std::process::Command;
+
 use eframe::egui;
 
 use crate::calculators::ui::{CalculatorsPage, SaveRequest};
@@ -10,6 +12,7 @@ use crate::notice::Notice;
 use crate::parts::ui::PartsPage;
 use crate::projects::ui::{Event, ProjectsPage};
 use crate::projects::{Draft, Store, StoreError};
+use crate::updates::own::PROGRAM;
 use crate::updates::ui::UpdatesPage;
 
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -132,6 +135,7 @@ impl App {
     fn guard_close(&mut self, ctx: &egui::Context) {
         if ctx.input(|i| i.viewport().close_requested()) && !self.projects.flush() {
             ctx.send_viewport_cmd(egui::ViewportCommand::CancelClose);
+            self.updates.cancel_restart();
             self.page = Page::Projects;
             self.notice = Some(Notice::Problem(
                 "The open file isn't saved yet. Settle that before closing.".to_owned(),
@@ -216,5 +220,13 @@ impl eframe::App for App {
 
     fn ui(&mut self, ui: &mut egui::Ui, _frame: &mut eframe::Frame) {
         self.show(ui);
+    }
+
+    fn on_exit(&mut self, _gl: Option<&eframe::glow::Context>) {
+        if self.updates.wants_restart()
+            && let Err(error) = Command::new(PROGRAM).spawn()
+        {
+            eprintln!("Can't start {PROGRAM}: {error}");
+        }
     }
 }

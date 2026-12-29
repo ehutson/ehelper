@@ -1,4 +1,4 @@
-//! Finds the copies of KiCad and ngspice on this computer, and what their package managers offer.
+//! Finds the copies of each program on this computer, and what their package managers offer.
 
 use std::path::Path;
 
@@ -122,6 +122,8 @@ fn source_of(path: &Path) -> Source {
 
 fn ask_program(tool: Tool, path: &Path, system: &dyn System) -> Option<Version> {
     match tool {
+        // It would open another window.
+        Tool::Ehelper => None,
         Tool::Kicad => {
             let cli = path.with_file_name("kicad-cli");
             Version::parse(&system.run(cli.to_str()?, &["version"])?)

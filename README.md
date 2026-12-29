@@ -10,11 +10,21 @@ A native desktop workbench for electronics projects on Ubuntu, focused on guitar
 - **Look up parts:** pin orders, key values and datasheets for common pedal and solid-state audio parts, by number or type. Add your own parts, and edit or delete any part. Built-in ones can always be restored.
 - **Identify parts:** resistor color bands in both directions, capacitor markings, and SMD resistor codes.
 - **My parts:** what you have at home, marked have, low or out. Type `4k7, 100n, TL072 low` and press Enter to add parts, and click to change them. Add the type and ratings if you like: `10k mf 1% 1/4W`, `100n film 50V`, `100k log`. The same words find parts. Part numbers are put in a category by themselves, which you can change. Look up parts and Identify parts have the same buttons. Low and out make up the shopping list. **Missing parts** above a schematic compares it with your parts, types and ratings included, and can put what is missing on that list.
-- **Updates:** tells you when a newer KiCad or ngspice is out, and installs it with Ubuntu's own package tools.
+- **Updates:** tells you when a newer ehelper, KiCad or ngspice is out, and installs it with Ubuntu's own package tools.
 
 Values can be typed the way they appear on a schematic: `4k7`, `47n`, `2M2`, `0.047u`.
 
 ## Install
+
+Download the `.deb` file of the [newest release](https://github.com/ehutson/ehelper/releases/latest) and install it. It needs Ubuntu 24.04 or later on a normal PC (amd64).
+
+```sh
+sudo apt install ./ehelper_*.deb
+```
+
+After that, the Updates page installs newer versions.
+
+### Build it yourself
 
 You need [Rust](https://rustup.rs) 1.95 or later and a C compiler (`sudo apt install build-essential pkg-config libasound2-dev`).
 
@@ -65,9 +75,11 @@ flowchart LR
 
 [Mermaid's guide](https://mermaid.js.org/intro/) has the syntax and the other kinds, such as sequence, state and Gantt diagrams. If a diagram can't be drawn, its text is shown with the reason. Diagrams are drawn by the app itself, so they work offline and can look a little different than on GitHub.
 
-## KiCad and ngspice updates
+## Updates
 
-Once a day, when it starts, the app asks gitlab.com, launchpad.net and sourceforge.net for the newest version numbers. You can turn that off on the Updates page. Nothing is installed until you press the button and give your password, and the page shows the commands it runs.
+Once a day, when it starts, the app asks github.com, gitlab.com, launchpad.net and sourceforge.net for the newest version numbers. You can turn that off on the Updates page. Nothing is installed until you press the button and give your password, and for KiCad and ngspice the page shows the commands it runs.
+
+A new ehelper is downloaded from this repository's releases, checked against GitHub's checksum and installed with apt. The page then offers to restart the app.
 
 KiCad comes from [KiCad's own package source](https://launchpad.net/~kicad), because Ubuntu's version is often old. The app adds that source to apt when it is needed. ngspice comes from Ubuntu, which can be a few versions behind the newest release. Snap and Flatpak copies of KiCad are updated where they came from.
 
@@ -78,7 +90,7 @@ KiCad comes from [KiCad's own package source](https://launchpad.net/~kicad), bec
 | Project files | Where they already are |
 | Notes | Markdown files in the project folder. New ones go in `notes/` |
 | Project list, saved calculations, simulation settings and your parts | `~/.local/share/ehelper/ehelper.db` |
-| Newest known versions of KiCad and ngspice | `~/.local/share/ehelper/updates.json` |
+| Newest known versions of ehelper, KiCad and ngspice | `~/.local/share/ehelper/updates.json` |
 
 Removing a project from the app never deletes its folder. Set `EHELPER_DATA_DIR` to keep the database somewhere else.
 
@@ -100,10 +112,17 @@ To add a calculator, describe its fields and formula in a new file in `src/calcu
 
 `src/simulation` reads the parts and nets of a schematic (`circuit.rs`), finds a model for each part (`matching.rs`), writes a netlist (`netlist.rs`) and runs ngspice in the background (`ngspice.rs`). `recording.rs` reads and converts recordings, and `player.rs` plays them. To add a model, add its datasheet values to `models.toml`. `tests/simulation` checks circuits against hand calculations, and runs every built-in model.
 
-`src/updates` finds what is installed (`installed.rs`), asks what is newest (`online.rs`), and runs the installation (`install.rs`). Its tests replace the computer and the internet (`system.rs`). To ask the real servers, run `cargo test asks_the_real_servers -- --ignored`. After comparing the viewer with a new major version of KiCad, raise `VIEWER_KNOWS_KICAD`.
+`src/updates` finds what is installed (`installed.rs`), asks what is newest (`online.rs`, and `own.rs` for ehelper itself), and runs the installation (`install.rs`). Its tests replace the computer and the internet (`system.rs`). To ask the real servers, run `cargo test asks_the_real_servers -- --ignored`. After comparing the viewer with a new major version of KiCad, raise `VIEWER_KNOWS_KICAD`.
 
 `src/inventory/entry.rs` reads typed parts and gives each one name, so `4k7` and `4700` are the same resistor. Counts are left out on purpose. The types are in `kind.rs`, and the ratings in `specs.rs`. A part's name holds its type and ratings, so they aren't stored separately. `category.rs` guesses the category of numbers that aren't on the lookup page. `needs.rs` reads the parts of a schematic and decides which of yours will do.
 
 To add a built-in part, add it to a file in `src/parts/catalog`. Pin orders and values go under the datasheet you read them from. List pins starting at pin 1, and check that the maker numbers its drawing the same way as the app's: some makers number the TO-92 from the other side. If the datasheet only shows a drawing and you took the order from KiCad, set `source = "kicad"`.
 
 Run the tests with `cargo test`. The simulation tests need ngspice. They include tests that drive the whole window without a display.
+
+## Releasing a new version
+
+1. Raise `version` in `Cargo.toml`, and merge that to `main`.
+2. Tag that commit with the same version and push the tag: `git tag v0.17.0 && git push origin v0.17.0`. Making a release with a new tag on GitHub's website works too.
+
+GitHub then runs the tests, builds the installer and puts it on the release (`.github/workflows/release.yml`). It stops if the tag and `Cargo.toml` don't match. The app finds the release once the installer is on it. Drafts and pre-releases are ignored.
