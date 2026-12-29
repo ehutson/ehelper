@@ -1,6 +1,6 @@
 [package]
 name = "ehelper"
-version = "0.11.0"
+version = "0.11.1"
 edition = "2024"
 rust-version = "1.95"
 description = "Desktop workbench for electronics projects and audio calculators"
@@ -24,6 +24,7 @@ lyon_tessellation = "1"
 image = { version = "0.25", default-features = false, features = ["jpeg", "png", "webp"] }
 num-complex = "0.4"
 open = "5"
+percent-encoding = "2.3"
 rfd = "0.18"
 rusqlite = { version = "0.44", features = ["bundled"] }
 serde = { version = "1", features = ["derive"] }
