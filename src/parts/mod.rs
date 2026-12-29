@@ -1,17 +1,22 @@
 //! Looking up parts: pin orders, key values and datasheets.
 //!
-//! The parts live in `catalog/*.toml`. Every pin order and value sits under the datasheet it
-//! came from, so nothing can be added without a source.
+//! The built-in parts live in `catalog/*.toml`. Every pin order and value sits under the datasheet
+//! it came from, so nothing can be added there without a source. The user's own parts and changes
+//! are in the database.
 
+mod changes;
 mod drawing;
+mod form;
 pub mod ui;
 
+use std::cell::Cell;
 use std::sync::LazyLock;
 
-use serde::Deserialize;
+use serde::{Deserialize, Serialize};
 
-/// Every part, in the order the page lists them.
-pub static ALL: LazyLock<Vec<Part>> = LazyLock::new(|| {
+pub use changes::Changes;
+
+static BUILT_IN: LazyLock<Vec<Part>> = LazyLock::new(|| {
     [
         include_str!("catalog/op_amps.toml"),
         include_str!("catalog/bjts.toml"),
@@ -22,17 +27,35 @@ pub static ALL: LazyLock<Vec<Part>> = LazyLock::new(|| {
         include_str!("catalog/logic.toml"),
     ]
     .into_iter()
-    .flat_map(|text| {
-        let file: CatalogFile = toml::from_str(text).expect("the built-in part list is valid");
-        file.parts.into_iter().map(move |mut part| {
-            part.group.clone_from(&file.group);
-            part
-        })
-    })
+    .flat_map(|text| read_catalog(text).expect("the built-in part list is valid"))
     .collect()
 });
 
-#[derive(Deserialize)]
+thread_local! {
+    /// The built-in parts with the user's changes. [`Changes`] sets it, and pages that hold a
+    /// part must look it up again after that. Only the thread that draws the window uses it.
+    static ALL: Cell<&'static [&'static Part]> =
+        Cell::new(Vec::leak(BUILT_IN.iter().collect()));
+}
+
+/// Every part, in the order the page lists them.
+pub fn all() -> &'static [&'static Part] {
+    ALL.get()
+}
+
+/// The categories in use, in the order the page lists them.
+pub fn groups() -> Vec<&'static str> {
+    let mut groups: Vec<&str> = Vec::new();
+    for part in all() {
+        if !groups.contains(&part.group.as_str()) {
+            groups.push(&part.group);
+        }
+    }
+    groups
+}
+
+/// The parts of one category. The user's own parts are kept in this form too.
+#[derive(Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 struct CatalogFile {
     group: String,
@@ -40,11 +63,31 @@ struct CatalogFile {
     parts: Vec<Part>,
 }
 
-#[derive(Debug, Deserialize)]
+fn read_catalog(text: &str) -> Result<Vec<Part>, toml::de::Error> {
+    let file: CatalogFile = toml::from_str(text)?;
+    let mut parts = file.parts;
+    for part in &mut parts {
+        part.group.clone_from(&file.group);
+    }
+    Ok(parts)
+}
+
+#[derive(Debug, Default, Clone, Copy, PartialEq, Eq)]
+pub enum Origin {
+    #[default]
+    BuiltIn,
+    /// Built in, and then changed by the user.
+    Changed,
+    Own,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Part {
     #[serde(skip)]
     pub group: String,
+    #[serde(skip)]
+    pub origin: Origin,
     pub name: String,
     /// Other numbers that this entry covers.
     #[serde(default)]
@@ -52,11 +95,11 @@ pub struct Part {
     pub kind: String,
     #[serde(default)]
     pub notes: Vec<String>,
-    #[serde(rename = "datasheet")]
+    #[serde(default, rename = "datasheet")]
     pub datasheets: Vec<Datasheet>,
 }
 
-#[derive(Debug, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Datasheet {
     pub maker: String,
@@ -73,14 +116,12 @@ pub struct Datasheet {
 impl Datasheet {
     /// Who made it and, if it matters, which version it is for.
     pub fn title(&self) -> String {
-        match &self.version {
-            Some(version) => format!("{} {version}", self.maker),
-            None => self.maker.clone(),
-        }
+        let version = self.version.as_deref().unwrap_or_default();
+        format!("{} {version}", self.maker).trim().to_owned()
     }
 }
 
-#[derive(Debug, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Pinout {
     pub package: Package,
@@ -90,7 +131,7 @@ pub struct Pinout {
     pub source: PinSource,
 }
 
-#[derive(Debug, Default, Clone, Copy, PartialEq, Eq, Deserialize)]
+#[derive(Debug, Default, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
 pub enum PinSource {
     #[default]
@@ -99,7 +140,7 @@ pub enum PinSource {
     Kicad,
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 pub enum Package {
     #[serde(rename = "TO-92")]
     To92,
@@ -125,9 +166,27 @@ pub enum Package {
     Dip16,
     #[serde(rename = "Axial diode")]
     AxialDiode,
+    /// Listed instead of drawn.
+    Other,
 }
 
 impl Package {
+    pub const ALL: [Self; 13] = [
+        Self::To92,
+        Self::To126,
+        Self::To220,
+        Self::To220x5,
+        Self::To220x11,
+        Self::To18,
+        Self::To3,
+        Self::Sot23,
+        Self::Dip8,
+        Self::Dip14,
+        Self::Dip16,
+        Self::AxialDiode,
+        Self::Other,
+    ];
+
     pub fn name(self) -> &'static str {
         match self {
             Self::To92 => "TO-92",
@@ -142,6 +201,7 @@ impl Package {
             Self::Dip14 => "DIP-14",
             Self::Dip16 => "DIP-16",
             Self::AxialDiode => "Axial diode",
+            Self::Other => "Another package",
         }
     }
 
@@ -155,11 +215,13 @@ impl Package {
             Self::To18 | Self::To3 => "From below, leads pointing at you",
             Self::Sot23 | Self::Dip8 | Self::Dip14 | Self::Dip16 => "From above",
             Self::AxialDiode => "The band marks the cathode",
+            Self::Other => "The datasheet shows where pin 1 is",
         }
     }
 
-    pub fn pin_count(self) -> usize {
-        match self {
+    /// `None` if it can have any number of pins.
+    pub fn pin_count(self) -> Option<usize> {
+        Some(match self {
             Self::AxialDiode => 2,
             Self::To92 | Self::To126 | Self::To220 | Self::To18 | Self::To3 | Self::Sot23 => 3,
             Self::To220x5 => 5,
@@ -167,7 +229,8 @@ impl Package {
             Self::To220x11 => 11,
             Self::Dip14 => 14,
             Self::Dip16 => 16,
-        }
+            Self::Other => return None,
+        })
     }
 }
 
@@ -195,7 +258,7 @@ impl Part {
     /// The numbers to offer when it isn't known which one is meant.
     pub fn main_numbers(&self) -> Vec<&str> {
         // An entry for several parts, such as "BC546 to BC550", has a name that isn't a number.
-        if !self.name.contains(' ') {
+        if !self.name.contains(' ') || self.aliases.is_empty() {
             return vec![&self.name];
         }
         let is_variant = |alias: &str| {
@@ -207,6 +270,13 @@ impl Part {
             .map(String::as_str)
             .filter(|alias| !is_variant(alias))
             .collect()
+    }
+
+    /// Whether [`search`] would find it.
+    fn fits(&self, query: &str) -> bool {
+        let words = query.trim().to_lowercase();
+        let wanted = simplify(query);
+        words.is_empty() || !wanted.is_empty() && self.rank(&wanted, &words).is_some()
     }
 
     /// How well the part fits a simplified search. Lower is better.
@@ -240,12 +310,13 @@ impl Part {
 /// The part with this exact number, with or without a maker's suffix.
 pub fn find(number: &str) -> Option<&'static Part> {
     let wanted = simplify(number);
-    let fits = |part: &&Part, fit: fn(&str, &str) -> bool| {
-        part.numbers().any(|number| fit(&wanted, &number))
+    let look = |fit: fn(&str, &str) -> bool| {
+        let fits = |part: &&&Part| part.numbers().any(|number| fit(&wanted, &number));
+        // A later version of the app may add a part that the user already has.
+        let own = all().iter().filter(|part| part.origin == Origin::Own);
+        own.chain(all()).find(fits).copied()
     };
-    ALL.iter()
-        .find(|part| fits(part, |wanted, number| wanted == number))
-        .or_else(|| ALL.iter().find(|part| fits(part, is_suffixed)))
+    look(|wanted, number| wanted == number).or_else(|| look(is_suffixed))
 }
 
 /// True when `wanted` is `number` with a maker's suffix, such as TL072CP for TL072.
@@ -269,14 +340,15 @@ pub(crate) fn simplify(text: &str) -> String {
 pub fn search(query: &str) -> Vec<&'static Part> {
     let words = query.trim().to_lowercase();
     if words.is_empty() {
-        return ALL.iter().collect();
+        return all().to_vec();
     }
     let wanted = simplify(query);
     if wanted.is_empty() {
         return Vec::new();
     }
-    let mut found: Vec<_> = ALL
+    let mut found: Vec<_> = all()
         .iter()
+        .copied()
         .filter_map(|part| Some((part.rank(&wanted, &words)?, part)))
         .collect();
     found.sort_by_key(|(rank, _)| *rank);
@@ -297,7 +369,7 @@ mod tests {
     }
 
     fn pins(name: &str, sheet: usize) -> Vec<&str> {
-        let part = ALL.iter().find(|part| part.name == name).unwrap();
+        let part = all().iter().find(|part| part.name == name).unwrap();
         let pinout = &part.datasheets[sheet].pinouts[0];
         pinout.pins.iter().map(String::as_str).collect()
     }
@@ -305,7 +377,7 @@ mod tests {
     #[test]
     fn every_entry_is_complete() {
         let mut seen = HashSet::new();
-        for part in ALL.iter() {
+        for part in all() {
             assert!(seen.insert(&part.name), "{} is listed twice", part.name);
             assert!(!part.datasheets.is_empty(), "{}", part.name);
             assert!(
@@ -317,7 +389,7 @@ mod tests {
                 assert!(sheet.url.starts_with("http"), "{}", part.name);
                 for pinout in &sheet.pinouts {
                     assert_eq!(
-                        pinout.pins.len(),
+                        Some(pinout.pins.len()),
                         pinout.package.pin_count(),
                         "{}",
                         part.name
@@ -330,7 +402,7 @@ mod tests {
     #[test]
     fn a_number_belongs_to_one_part() {
         let mut seen = HashSet::new();
-        for part in ALL.iter() {
+        for part in all() {
             for number in part.numbers().collect::<HashSet<_>>() {
                 assert!(seen.insert(number.clone()), "{number} is in two parts");
             }
@@ -350,7 +422,7 @@ mod tests {
         assert!(names("2N39045").is_empty());
         assert!(names("zzz").is_empty());
         assert!(names("--").is_empty());
-        assert_eq!(search(" ").len(), ALL.len());
+        assert_eq!(search(" ").len(), all().len());
     }
 
     #[test]
@@ -359,10 +431,10 @@ mod tests {
         assert_eq!(numbers("TL072CP"), ["TL072"]);
         assert_eq!(numbers("1N5818"), ["1N5817", "1N5818", "1N5819"]);
         assert_eq!(numbers("TIP41C"), ["TIP41", "TIP42"]);
-        for part in ALL.iter() {
+        for part in all() {
             assert!(!part.main_numbers().is_empty(), "{}", part.name);
             for number in part.main_numbers() {
-                assert!(std::ptr::eq(find(number).unwrap(), part), "{number}");
+                assert!(std::ptr::eq(find(number).unwrap(), *part), "{number}");
             }
         }
         assert!(find("").is_none());

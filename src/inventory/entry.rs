@@ -14,7 +14,7 @@ pub(super) const RESISTORS: &str = "Resistors";
 pub(super) const POTS: &str = "Pots and trimmers";
 pub(super) const CAPACITORS: &str = "Capacitors";
 pub(super) const INDUCTORS: &str = "Inductors";
-pub(super) const OTHER: &str = "Other parts";
+pub const OTHER: &str = "Other parts";
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Level {

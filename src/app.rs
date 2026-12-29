@@ -52,13 +52,15 @@ impl App {
         ctx.style_mut_of(egui::Theme::Dark, |style| {
             style.visuals.widgets.noninteractive.fg_stroke.color = egui::Color32::from_gray(205);
         });
+        // The inventory is read with the help of the part lookup, so that comes first.
+        let parts = PartsPage::new(store.part_changes()?);
         Ok(Self {
             projects: ProjectsPage::new(&store)?,
             stock: store.stock()?,
             store,
             page: Page::Projects,
             calculators: CalculatorsPage::default(),
-            parts: PartsPage::default(),
+            parts,
             identify: IdentifyPage::default(),
             inventory: InventoryPage::default(),
             updates,

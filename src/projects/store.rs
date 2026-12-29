@@ -8,6 +8,7 @@ use thiserror::Error;
 
 use crate::calculators::{Inputs, ResultLine};
 use crate::inventory::Stock;
+use crate::parts::Changes;
 use crate::simulation::saved::Saved;
 
 #[derive(Debug, Error)]
@@ -73,7 +74,13 @@ impl Store {
         Saved::new(self.connection.clone())
     }
 
-    /// The parts inventory, in the same database.
+    /// The changes to the part lookup, in the same database.
+    pub fn part_changes(&self) -> Result<Changes> {
+        Ok(Changes::new(self.connection.clone())?)
+    }
+
+    /// The parts inventory, in the same database. Load the part lookup first, because it
+    /// decides how parts are read.
     pub fn stock(&self) -> Result<Stock> {
         Ok(Stock::new(self.connection.clone())?)
     }

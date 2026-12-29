@@ -48,6 +48,14 @@ const MIGRATIONS: &[&str] = &[
     -- Only where the user chose one.
     ALTER TABLE stock ADD COLUMN category TEXT;
 ",
+    "
+    CREATE TABLE part_change (
+        id       INTEGER PRIMARY KEY,
+        built_in TEXT UNIQUE,
+        contents TEXT,
+        CHECK (built_in IS NOT NULL OR contents IS NOT NULL)
+    ) STRICT;
+",
 ];
 
 pub fn open(path: &Path) -> rusqlite::Result<Connection> {

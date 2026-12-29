@@ -405,13 +405,80 @@ fn typing_a_part_number_shows_its_pins() {
     assert!(app.query_by_label("“XYZ123” isn't in the list.").is_some());
 }
 
+#[test]
+fn a_part_is_added_edited_and_deleted() {
+    let data = tempfile::tempdir().unwrap();
+    let mut app = window(data.path());
+    click(&mut app, "My parts");
+    type_into(&mut app, "Add or find parts", "xq128");
+    press(&mut app, egui::Key::Enter);
+
+    click(&mut app, "Look up parts");
+    type_into(&mut app, "Part number or type", "xq128");
+    click(&mut app, "Add a part…");
+    click(&mut app, "Save part");
+    assert!(app.query_by_label("Choose a category").is_some());
+    app.get_by_role_and_label(Role::ComboBox, "Category")
+        .click();
+    app.run_steps(3);
+    click(&mut app, "Bipolar transistors");
+    type_into(&mut app, "What it is", "PNP, germanium");
+    click(&mut app, "Add pins");
+    for (pin, name) in [
+        ("Pin 1", "Collector"),
+        ("Pin 2", "Base"),
+        ("Pin 3", "Emitter"),
+    ] {
+        type_into(&mut app, pin, name);
+    }
+    click(&mut app, "Save part");
+    let pins = "TO-92: 1 Collector, 2 Base, 3 Emitter";
+    assert!(app.query_by_label(pins).is_some());
+    assert!(app.query_by_label("XQ128 in my parts:").is_some());
+
+    // My parts takes over the category, also after a restart.
+    drop(app);
+    let mut app = window(data.path());
+    click(&mut app, "My parts");
+    assert!(app.query_by_label("Bipolar transistors").is_some());
+    click(&mut app, "XQ128");
+    assert!(app.query_by_label(pins).is_some());
+
+    // A form with something in it isn't lost by leaving the page.
+    click(&mut app, "Edit");
+    type_into(&mut app, "What it is", "PNP, leaky");
+    click(&mut app, "My parts");
+    click(&mut app, "XQ128");
+    assert!(
+        app.query_by_label("Save or cancel this to see XQ128")
+            .is_some()
+    );
+    click(&mut app, "Save part");
+    assert!(app.query_by_label("PNP, leaky").is_some());
+
+    click(&mut app, "Delete");
+    assert!(app.query_by_label(pins).is_none());
+    click(&mut app, "Undo");
+    assert!(app.query_by_label(pins).is_some());
+
+    // A built-in part that was deleted is still offered.
+    type_into(&mut app, "Part number or type", "bs170");
+    click(&mut app, "Delete");
+    assert!(app.query_by_label("“bs170” isn't in the list.").is_some());
+    click(&mut app, "Restore BS170");
+    assert!(
+        app.query_by_label("TO-92: 1 Drain, 2 Gate, 3 Source")
+            .is_some()
+    );
+}
+
 /// Also fails if a drawing or value uses a character that the app's fonts don't have.
 #[test]
 fn every_part_can_be_shown() {
     let data = tempfile::tempdir().unwrap();
     let mut app = window(data.path());
     click(&mut app, "Look up parts");
-    for part in ehelper::parts::ALL.iter() {
+    for part in ehelper::parts::all() {
         type_into(&mut app, "Part number or type", &part.name);
         assert!(app.query_by_label(&part.kind).is_some(), "{}", part.name);
     }

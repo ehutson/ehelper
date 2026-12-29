@@ -414,3 +414,21 @@ values = [
 [[part.datasheet.pinout]]
 package = "TO-3"
 pins = ["Base", "Emitter", "Collector"]
+
+[[part]]
+name = "SS9018"
+kind = "NPN, high frequency"
+[[part.datasheet]]
+maker = "onsemi"
+document = "SS9018 Rev. A4, November 2002"
+url = "https://www.onsemi.com/pdf/datasheet/ss9018-d.pdf"
+values = [
+    ["Collector-emitter voltage, max", "15 V"],
+    ["Collector current, max", "50 mA"],
+    ["Power, max", "400 mW"],
+    ["hFE at 1 mA", "28 to 198, by letter D to I"],
+    ["Transition frequency", "1100 MHz typical"],
+]
+[[part.datasheet.pinout]]
+package = "TO-92"
+pins = ["Emitter", "Base", "Collector"]

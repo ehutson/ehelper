@@ -2,7 +2,8 @@
 
 use std::sync::Mutex;
 
-use super::entry::{CAPACITORS, INDUCTORS, OTHER, POTS, RESISTORS};
+pub use super::entry::OTHER;
+use super::entry::{CAPACITORS, INDUCTORS, POTS, RESISTORS};
 
 const AUDIO: &str = "Audio chips";
 const BIPOLAR: &str = "Bipolar transistors";
@@ -338,7 +339,7 @@ mod tests {
     /// Every number on the lookup page has to be guessed right as well, which tests the rules.
     #[test]
     fn agrees_with_the_lookup_page() {
-        for part in parts::ALL.iter() {
+        for part in parts::all() {
             assert!(ALL.contains(&part.group.as_str()), "{}", part.group);
             for number in part.main_numbers() {
                 if let Some(category) = guess(number) {
