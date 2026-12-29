@@ -41,6 +41,10 @@ On the Recording page, choose a recording of a guitar plugged straight into an a
 
 The original and the result are played equally loud, and you can switch between them while they play. Speakers aren't simulated, so distortion sounds harsher than through a guitar amp.
 
+## Images in notes
+
+`![Board](../photos/board.jpg)` shows a PNG, JPEG, WebP or SVG file. The path starts at the note's own folder. If nothing is there, the app looks from the project folder, so `photos/board.jpg` works too, but other Markdown programs may not find it. Write spaces in a path as `%20`. Images on the internet aren't loaded.
+
 ## Diagrams in notes
 
 A block that starts with ` ```mermaid ` is drawn as a diagram in the preview. That suits signal chains, block diagrams and build steps:
@@ -75,7 +79,7 @@ Removing a project from the app never deletes its folder. Set `EHELPER_DATA_DIR`
 
 One module per feature: `projects`, `calculators`, `parts`, `identify`, `inventory`, `kicad`, `simulation` and `updates`. In each, `ui.rs` draws the page, with larger pieces such as `image_view.rs`, `table_editor.rs` and `circuit_ui.rs` next to it. The other files hold logic that doesn't depend on the UI. `app.rs` connects them.
 
-`src/projects/diagram.rs` draws Mermaid diagrams with the [merman](https://github.com/Latias94/merman) library, and `diagram_view.rs` shows them.
+`src/projects/note_images.rs` finds the images that a note links to. `src/projects/diagram.rs` draws Mermaid diagrams with the [merman](https://github.com/Latias94/merman) library, and `diagram_view.rs` shows them.
 
 To add a calculator, describe its fields and formula in a new file in `src/calculators` and list it in `ALL` in `mod.rs`. The page, saving and reopening then work without more code. If it is about a circuit, add a drawing too (`circuit.rs`). The tests check that every drawing is fully connected, and that the filters and tone controls behave as drawn.
 

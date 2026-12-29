@@ -6,6 +6,7 @@ mod diagram_view;
 mod files;
 mod image_view;
 mod note_editor;
+mod note_images;
 mod notes;
 mod store;
 mod table;

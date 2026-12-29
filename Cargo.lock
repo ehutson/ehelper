@@ -1334,6 +1334,7 @@ dependencies = [
  "merman",
  "num-complex",
  "open",
+ "percent-encoding",
  "resvg",
  "rfd",
  "rodio",
