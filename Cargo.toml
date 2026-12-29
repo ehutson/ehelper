@@ -24,6 +24,7 @@ lyon_tessellation = "1"
 image = { version = "0.25", default-features = false, features = ["jpeg", "png", "webp"] }
 num-complex = "0.4"
 open = "5"
+percent-encoding = "2.3"
 rfd = "0.18"
 roxmltree = "0.21"
 rusqlite = { version = "0.44", features = ["bundled"] }

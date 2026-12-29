@@ -83,7 +83,12 @@ pub fn show(
             .show(ui, |ui| {
                 for (index, found) in file.matches.iter().enumerate() {
                     let selected = chosen.is_some_and(|chosen| chosen.is(path, index));
-                    let row = ui.selectable_label(selected, row_text(ui, found));
+                    // As wide as the list, because a net can have a very short name.
+                    let rows = egui::Layout::top_down_justified(egui::Align::Min);
+                    let row = ui.with_layout(rows, |ui| {
+                        ui.selectable_label(selected, row_text(ui, found))
+                    });
+                    let row = row.inner;
                     if selected && reveal {
                         row.scroll_to_me(None);
                     }

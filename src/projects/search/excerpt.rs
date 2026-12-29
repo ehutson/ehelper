@@ -5,7 +5,7 @@ use std::ops::Range;
 use eframe::egui::{self, TextStyle};
 
 use super::highlight::Highlight;
-use super::{FileMatches, Match, Query, SectionKind};
+use super::{FileMatches, Match, Query, SectionKind, contents};
 use crate::projects::files::ProjectFile;
 
 /// How much to show on each side of the match, in bytes.
@@ -29,6 +29,26 @@ pub struct OpenAt {
 impl Excerpt {
     pub fn new(query: Query, file: &FileMatches, found: &Match) -> Self {
         let section = file.section(found);
+        if let SectionKind::Page(page) = section.kind
+            && let Some(text) = contents::pdf_page(&file.file.path, page)
+        {
+            // Which of the matches on this page it is. The layout can change their
+            // order, or put the words of a phrase on lines of different columns.
+            let count = query
+                .find(&section.text[..found.range.end], usize::MAX)
+                .len();
+            let ranges = query.find(&text, count);
+            if let Some(range) = ranges.last() {
+                return Self {
+                    file: file.file.clone(),
+                    place: found.place.clone(),
+                    page: Some(page),
+                    is_cut: false,
+                    highlight: Highlight::new(query, &text, range.start),
+                    text,
+                };
+            }
+        }
         let shown = around(&section.text, &found.range);
         let text = section.text[shown.clone()].replace('\t', "    ");
         // The replaced tabs move the match, but another one is rarely nearer.
@@ -63,23 +83,24 @@ impl Excerpt {
             ui.weak(&self.place);
         });
         ui.weak(match (self.page, self.is_cut) {
-            (Some(_), _) => "The words on this page, without its layout and pictures.",
+            (Some(_), _) => "The words on this page, without its pictures.",
             (None, true) => "Part of the text in this file.",
             (None, false) => "The text in this file.",
         });
         ui.separator();
-        egui::ScrollArea::vertical()
+        egui::ScrollArea::both()
             .id_salt((&self.file.path, &self.place))
             .auto_shrink(false)
             .show(ui, |ui| {
-                let font = match self.page {
-                    Some(_) => TextStyle::Body,
-                    None => TextStyle::Monospace,
+                let font = TextStyle::Monospace.resolve(ui.style());
+                // The columns of a page only line up if its lines aren't wrapped.
+                let width = match self.page {
+                    Some(_) => f32::INFINITY,
+                    None => ui.available_width(),
                 };
-                let font = font.resolve(ui.style());
-                let width = ui.available_width();
                 let galley = self.highlight.layout(ui, &self.text, font, width);
-                let label = ui.add(egui::Label::new(galley.clone()).selectable(true));
+                let label = egui::Label::new(galley.clone()).selectable(true);
+                let label = ui.add(label.extend());
                 self.highlight.scroll_to_chosen(ui, &galley, label.rect.min);
             });
         open

@@ -143,25 +143,9 @@ fn drawing(file: &ProjectFile, kind: kicad::Kind) -> Result<Vec<Section>, String
     Ok(texts.into_iter().map(section).collect())
 }
 
-/// Reads a PDF with Poppler, which Ubuntu's own document viewer uses too. It is a
-/// separate program, so a damaged file can't take the app down with it.
+/// Reads a PDF in reading order, so that a phrase stays together in columns.
 fn pdf(path: &Path) -> Result<Vec<Section>, String> {
-    let output = Command::new("timeout")
-        .args([PDF_TIMEOUT, "pdftotext", "-q", "-enc", "UTF-8"])
-        .arg(path)
-        .arg("-")
-        .stdin(Stdio::null())
-        .stderr(Stdio::null())
-        .output()
-        .map_err(|_| "can't be read".to_owned())?;
-    match output.status.code() {
-        Some(0) => {}
-        // What `timeout` answers if there is no such program.
-        Some(127) => return Err("needs the package poppler-utils".to_owned()),
-        Some(124) => return Err("takes too long to read".to_owned()),
-        _ => return Err("is damaged or has a password".to_owned()),
-    }
-    let text = String::from_utf8_lossy(&output.stdout);
+    let text = pdf_text(path, PDF_TIMEOUT, &[])?;
     if !text.contains(char::is_alphanumeric) {
         return Err("is a scan or picture without text".to_owned());
     }
@@ -174,6 +158,35 @@ fn pdf(path: &Path) -> Result<Vec<Section>, String> {
             kind: SectionKind::Page(index + 1),
         })
         .collect())
+}
+
+/// The words of one page where they are on the paper, so that tables can be read.
+pub fn pdf_page(path: &Path, page: usize) -> Option<String> {
+    let page = page.to_string();
+    // The window waits for this, but a single page takes a few milliseconds.
+    let text = pdf_text(path, "3", &["-layout", "-f", &page, "-l", &page]).ok()?;
+    Some(text.trim_end().to_owned())
+}
+
+/// Reads a PDF with Poppler, which Ubuntu's own document viewer uses too. It is a
+/// separate program, so a damaged file can't take the app down with it.
+fn pdf_text(path: &Path, timeout: &str, options: &[&str]) -> Result<String, String> {
+    let output = Command::new("timeout")
+        .args([timeout, "pdftotext", "-q", "-enc", "UTF-8"])
+        .args(options)
+        .arg(path)
+        .arg("-")
+        .stdin(Stdio::null())
+        .stderr(Stdio::null())
+        .output()
+        .map_err(|_| "can't be read".to_owned())?;
+    match output.status.code() {
+        Some(0) => Ok(String::from_utf8_lossy(&output.stdout).into_owned()),
+        // What `timeout` answers if there is no such program.
+        Some(127) => Err("needs the package poppler-utils".to_owned()),
+        Some(124) => Err("takes too long to read".to_owned()),
+        _ => Err("is damaged or has a password".to_owned()),
+    }
 }
 
 #[cfg(test)]

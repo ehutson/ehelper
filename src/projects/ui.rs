@@ -177,6 +177,7 @@ impl ProjectsPage {
             match &mut workspace.open {
                 OpenItem::Note(editor) => {
                     editor.document.refresh();
+                    self.preview.refresh_images(ctx);
                 }
                 OpenItem::Table(editor) => editor.refresh(),
                 _ => {}
@@ -770,7 +771,9 @@ impl Workspace {
             OpenItem::Calculations => {
                 show_calculations(ui, &self.calculations, dialog, events);
             }
-            OpenItem::Note(editor) => editor.show(ui, &name, preview),
+            OpenItem::Note(editor) => {
+                editor.show(ui, &name, &self.project.folder, preview);
+            }
             OpenItem::Table(editor) => editor.show(ui, &name),
             OpenItem::Image(view) => image_action = view.show(ui, &name, image_zoom),
             OpenItem::Kicad(viewer) => {
