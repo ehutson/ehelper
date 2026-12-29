@@ -108,7 +108,7 @@ fn show_need(
 ) {
     ui.add_space(4.0);
     ui.horizontal_wrapped(|ui| {
-        ui.strong(&need.entry.name);
+        ui.strong(need.entry.full_name());
         if need.references.len() > 1 {
             ui.label(format!("×{}", need.references.len()));
         }
@@ -118,6 +118,12 @@ fn show_need(
             }
         }
     });
+    if let Some(kind) = need.entry.specs.kind.filter(|_| need.is_type_guessed) {
+        ui.weak(format!(
+            "{} is a guess from the symbol or footprint",
+            kind.name
+        ));
+    }
     // The buttons change the part that was found, which can have another name.
     let entry = item.map_or(&need.entry, |item| &item.entry);
     ui.horizontal(|ui| {
@@ -126,7 +132,7 @@ fn show_need(
             stock.set(vec![(entry.clone(), Some(level))]);
         }
         if *entry != need.entry {
-            ui.weak(format!("your {}", entry.name));
+            ui.weak(format!("your {}", entry.full_name()));
         }
     });
 }

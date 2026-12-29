@@ -2,21 +2,78 @@
 
 use eframe::egui::{self, Color32, Key, RichText};
 
+use std::collections::HashMap;
+
+use super::entry::{CAPACITORS, OTHER, POTS, RESISTORS};
+use super::kind;
+use super::moving::Moving;
 use super::range::Range;
+use super::specs::{GROUPS, Rating, Specs, is_same};
+use super::stock::Meaning;
 use super::{Entry, Item, Level, Stock, read};
 use crate::calculators::Series;
 use crate::parts::Part;
 
-const COLUMN_WIDTH: f32 = 330.0;
-const NAME_WIDTH: f32 = 130.0;
+const COLUMN_WIDTH: f32 = 470.0;
+const NAME_WIDTH: f32 = 95.0;
+const SPECS_WIDTH: f32 = 165.0;
+const EDIT_WIDTH: f32 = 85.0;
 
 #[derive(Default)]
 pub struct InventoryPage {
     text: String,
     only_needed: bool,
     range: Option<Range>,
+    /// The specs of new parts, for each group that has them.
+    usual: HashMap<&'static str, Specs>,
+    editing: Option<Editing>,
+    moving: Option<Moving>,
     was_shown: bool,
     text_box: Option<egui::Id>,
+}
+
+/// Parts whose specs are being changed.
+struct Editing {
+    entries: Vec<Entry>,
+    specs: Specs,
+    /// Ratings that aren't offered, and anything else.
+    details: String,
+}
+
+impl Editing {
+    fn new(entries: Vec<Entry>) -> Self {
+        let (specs, details) = match entries.as_slice() {
+            [entry] => (entry.specs.clone(), entry.details.join(" ")),
+            _ => Default::default(),
+        };
+        Self {
+            entries,
+            specs,
+            details,
+        }
+    }
+
+    /// Each part with what it becomes.
+    fn result(&self) -> Vec<(Entry, Entry)> {
+        let group = self.entries.first().map_or("", |entry| entry.group);
+        let mut details = self.details.split_whitespace().map(str::to_owned).collect();
+        let mut specs = Specs::take(group, &mut details);
+        specs.fill(&self.specs);
+        let is_single = self.entries.len() == 1;
+        let change = |entry: &Entry| {
+            if is_single {
+                return entry.with(specs.clone(), details.clone());
+            }
+            let filled = entry.filled(&specs);
+            let mut all = filled.details.clone();
+            all.extend(details.iter().cloned());
+            filled.with(filled.specs.clone(), all)
+        };
+        let entries = self.entries.iter();
+        entries
+            .map(|entry| (entry.clone(), change(entry)))
+            .collect()
+    }
 }
 
 impl InventoryPage {
@@ -39,7 +96,16 @@ impl InventoryPage {
             .show(ui, |ui| self.show_list(ui, stock))
             .inner;
         // After a click on a button, the next thing typed should still go into the box.
+        self.show_editing(ui.ctx(), stock);
+        if let Some(moving) = &mut self.moving
+            && moving.show(ui.ctx(), stock)
+        {
+            self.moving = None;
+            self.was_shown = false;
+        }
         if self.range.is_none()
+            && self.editing.is_none()
+            && self.moving.is_none()
             && ui.input(|i| i.pointer.any_click())
             && ui.memory(|m| m.focused()) != self.text_box
         {
@@ -64,42 +130,131 @@ impl InventoryPage {
             edit.request_focus();
         }
         let typed = read(&self.text);
+        let meanings: Vec<(Meaning, Level)> = typed
+            .iter()
+            .map(|(entry, level)| {
+                let usual = self.usual.get(entry.group).cloned().unwrap_or_default();
+                (stock.settle(entry, *level, &usual), *level)
+            })
+            .collect();
+        let unsettled = meanings.iter().find_map(|(meaning, _)| match meaning {
+            Meaning::Several(entries) => Some(entries),
+            Meaning::One(_) => None,
+        });
+        let settled: Vec<(Entry, Level)> = meanings
+            .iter()
+            .filter_map(|(meaning, level)| match meaning {
+                Meaning::One(entry) => Some((entry.clone(), *level)),
+                Meaning::Several(_) => None,
+            })
+            .collect();
         if edit.lost_focus() && ui.input(|i| i.key_pressed(Key::Enter)) {
             // Ready for the next part without touching the mouse.
             edit.request_focus();
-            if !typed.is_empty() {
-                stock.set(typed.into_iter().map(|(e, l)| (e, Some(l))).collect());
+            if !settled.is_empty() && unsettled.is_none() {
+                stock.set(settled.into_iter().map(|(e, l)| (e, Some(l))).collect());
                 self.text.clear();
             }
             return;
         }
-        ui.weak(match typed.as_slice() {
+        if let Some(entries) = unsettled {
+            let names: Vec<_> = entries.iter().map(Entry::full_name).collect();
+            let question = format!(
+                "Which one? You have {}. Type more of it, or pick below.",
+                names.join(" and ")
+            );
+            ui.colored_label(ui.visuals().warn_fg_color, question);
+            self.show_usual(ui, &typed);
+            return;
+        }
+        ui.weak(match settled.as_slice() {
             [] => "Type a part and press Enter. End with “low” or “out” to say so, and use commas to add several.".to_owned(),
             [(entry, level)] => match stock.level(entry) {
                 None if *level == Level::Have => {
-                    format!("Enter adds {} to {}", entry.name, entry.group)
+                    format!("Enter adds {} to {}", entry.full_name(), entry.group)
                 }
                 None => format!(
                     "Enter adds {} to {} as {}",
-                    entry.name,
+                    entry.full_name(),
                     entry.group,
                     level.name().to_lowercase()
                 ),
                 Some(current) if current == *level => {
-                    format!("{} is in your parts: {}", entry.name, level.name().to_lowercase())
+                    format!("{} is in your parts: {}", entry.full_name(), level.name().to_lowercase())
                 }
                 Some(current) => format!(
                     "Enter changes {} from {} to {}",
-                    entry.name,
+                    entry.full_name(),
                     current.name().to_lowercase(),
                     level.name().to_lowercase()
                 ),
             },
             several => {
-                let names: Vec<_> = several.iter().map(|(e, _)| e.name.as_str()).collect();
+                let names: Vec<_> = several.iter().map(|(e, _)| e.full_name()).collect();
                 format!("Enter adds {}", names.join(", "))
             }
         });
+        self.show_usual(ui, &typed);
+    }
+
+    /// Offers the specs of what is being typed. The choice stays for the next parts.
+    fn show_usual(&mut self, ui: &mut egui::Ui, typed: &[(Entry, Level)]) {
+        let has_specs = |entry: &Entry| GROUPS.contains(&entry.group);
+        let Some((entry, _)) = typed.iter().find(|(entry, _)| has_specs(entry)) else {
+            return;
+        };
+        ui.add_space(4.0);
+        ui.label("New parts get these, unless you type something else:");
+        let usual = self.usual.entry(entry.group).or_default();
+        show_specs(ui, entry.group, usual, entry.group == RESISTORS);
+    }
+
+    fn show_editing(&mut self, ctx: &egui::Context, stock: &mut Stock) {
+        let Some(editing) = &mut self.editing else {
+            return;
+        };
+        let modal = egui::Modal::new(egui::Id::unique("part-specs")).show(ctx, |ui| {
+            ui.set_width(560.0);
+            let group = editing.entries.first().map_or("", |entry| entry.group);
+            match editing.entries.as_slice() {
+                [entry] => ui.heading(entry.short_name()),
+                entries => {
+                    ui.heading(format!("{} parts", entries.len()));
+                    ui.label("Fills in what each part doesn't say yet.")
+                }
+            };
+            ui.add_space(8.0);
+            show_specs(ui, group, &mut editing.specs, false);
+            ui.add_space(4.0);
+            ui.horizontal(|ui| {
+                let label = ui.label("Anything else");
+                ui.add(
+                    egui::TextEdit::singleline(&mut editing.details)
+                        .hint_text("3W, 450V, radial, …")
+                        .desired_width(200.0),
+                )
+                .labelled_by(label.id);
+            });
+            let result = editing.result();
+            if let [(_, new)] = result.as_slice() {
+                ui.add_space(4.0);
+                ui.strong(new.full_name());
+            }
+            ui.add_space(8.0);
+            ui.horizontal(|ui| {
+                let enter = ui.input(|i| i.key_pressed(Key::Enter));
+                if ui.button("Save").clicked() || enter {
+                    stock.replace(&result);
+                    return true;
+                }
+                ui.button("Cancel").clicked()
+            })
+            .inner
+        });
+        if modal.inner || modal.should_close() {
+            self.editing = None;
+            self.was_shown = false;
+        }
     }
 
     fn show_range(&mut self, ui: &mut egui::Ui, stock: &mut Stock) {
@@ -149,6 +304,12 @@ impl InventoryPage {
             }
             close |= ui.button("Cancel").clicked();
         });
+        let group = if range.capacitors {
+            CAPACITORS
+        } else {
+            RESISTORS
+        };
+        show_specs(ui, group, &mut range.specs, false);
         if close {
             self.range = None;
         }
@@ -204,7 +365,7 @@ impl InventoryPage {
         });
     }
 
-    fn show_list(&self, ui: &mut egui::Ui, stock: &mut Stock) -> Option<&'static Part> {
+    fn show_list(&mut self, ui: &mut egui::Ui, stock: &mut Stock) -> Option<&'static Part> {
         // Each part of a typed list is looked for on its own.
         let queries: Vec<String> = if self.text.contains([',', ';']) {
             read(&self.text).into_iter().map(|(e, _)| e.name).collect()
@@ -236,6 +397,7 @@ impl InventoryPage {
         }
 
         let mut change = None;
+        let mut edit = None;
         let mut opened = None;
         let columns = ((ui.available_width() / COLUMN_WIDTH) as usize).max(1);
         egui::ScrollArea::vertical()
@@ -244,7 +406,26 @@ impl InventoryPage {
                 for group in shown.chunk_by(|a, b| a.entry.group == b.entry.group) {
                     let name = group[0].entry.group;
                     ui.add_space(8.0);
-                    ui.label(RichText::new(name).strong());
+                    ui.horizontal(|ui| {
+                        ui.label(RichText::new(name).strong());
+                        let (valued, named): (Vec<_>, Vec<_>) = group
+                            .iter()
+                            .map(|item| item.entry.clone())
+                            .partition(|entry| entry.value.is_some());
+                        if GROUPS.contains(&name) && valued.len() > 1 {
+                            let label = format!("Set type and ratings of {}…", valued.len());
+                            if ui.small_button(label).clicked() {
+                                edit = Some(valued);
+                            }
+                        }
+                        if named.len() > 1 {
+                            let label = format!("Move {} parts…", named.len());
+                            let button = ui.small_button(label);
+                            if button.on_hover_text("To another category").clicked() {
+                                edit = Some(named);
+                            }
+                        }
+                    });
                     egui::Grid::new(name)
                         .num_columns(columns)
                         .min_col_width(COLUMN_WIDTH - 24.0)
@@ -252,7 +433,7 @@ impl InventoryPage {
                         .show(ui, |ui| {
                             for row in group.chunks(columns) {
                                 for item in row {
-                                    show_item(ui, item, &mut change, &mut opened);
+                                    show_item(ui, item, &mut change, &mut edit, &mut opened);
                                 }
                                 ui.end_row();
                             }
@@ -262,6 +443,13 @@ impl InventoryPage {
         if let Some(change) = change {
             stock.set(vec![change]);
         }
+        if let Some(entries) = edit {
+            if entries.iter().any(|entry| entry.value.is_some()) {
+                self.editing = Some(Editing::new(entries));
+            } else {
+                self.moving = Some(Moving::new(entries));
+            }
+        }
         opened
     }
 }
@@ -270,24 +458,55 @@ fn show_item(
     ui: &mut egui::Ui,
     item: &Item,
     change: &mut Option<(Entry, Option<Level>)>,
+    edit: &mut Option<Vec<Entry>>,
     opened: &mut Option<&'static Part>,
 ) {
     let entry = &item.entry;
     ui.horizontal(|ui| {
         ui.spacing_mut().item_spacing.x = 3.0;
-        let size = egui::vec2(NAME_WIDTH, ui.spacing().interact_size.y);
-        let layout = egui::Layout::left_to_right(egui::Align::Center);
-        ui.allocate_ui_with_layout(size, layout, |ui| {
-            ui.set_min_width(NAME_WIDTH);
+        let is_named = entry.value.is_none();
+        let has_specs = !is_named && GROUPS.contains(&entry.group);
+        let name = entry.short_name();
+        let width = NAME_WIDTH
+            + match (is_named, has_specs) {
+                (true, _) => SPECS_WIDTH - EDIT_WIDTH,
+                (_, true) => 0.0,
+                _ => SPECS_WIDTH,
+            };
+        fixed_width(ui, width, |ui| {
             if let Some(part) = entry.part {
-                let link = egui::Link::new(&entry.name);
+                let link = egui::Link::new(name);
                 if ui.add(link).on_hover_text("Show its pins").clicked() {
                     *opened = Some(part);
                 }
             } else {
-                ui.add(egui::Label::new(&entry.name).truncate());
+                ui.add(egui::Label::new(name).truncate());
             }
         });
+        if is_named || has_specs {
+            let width = if is_named { EDIT_WIDTH } else { SPECS_WIDTH };
+            fixed_width(ui, width, |ui| {
+                let text = match entry.specs.text() {
+                    _ if entry.group == OTHER => RichText::new("category…").weak(),
+                    _ if is_named => RichText::new("edit…").weak(),
+                    text if text.is_empty() => RichText::new("type…").weak(),
+                    text => RichText::new(text),
+                };
+                let button = ui.add(egui::Button::new(text).frame(false).truncate());
+                button.widget_info(|| {
+                    let label = format!("Change {}", entry.name);
+                    egui::WidgetInfo::labeled(egui::Role::Button, true, label)
+                });
+                let hint = if is_named {
+                    "Change the name or the category"
+                } else {
+                    "Change the type and ratings"
+                };
+                if button.on_hover_text(hint).clicked() {
+                    *edit = Some(vec![entry.clone()]);
+                }
+            });
+        }
         if let Some(level) = level_buttons(ui, entry, Some(item.level)) {
             *change = Some((entry.clone(), Some(level)));
         }
@@ -300,6 +519,62 @@ fn show_item(
             *change = Some((entry.clone(), None));
         }
     });
+}
+
+fn fixed_width(ui: &mut egui::Ui, width: f32, contents: impl FnOnce(&mut egui::Ui)) {
+    let size = egui::vec2(width, ui.spacing().interact_size.y);
+    let layout = egui::Layout::left_to_right(egui::Align::Center);
+    ui.allocate_ui_with_layout(size, layout, |ui| {
+        ui.set_min_width(width);
+        ui.set_max_width(width);
+        contents(ui);
+    });
+}
+
+/// The types and ratings of a group to pick from. A second click takes a choice back.
+fn show_specs(ui: &mut egui::Ui, group: &str, specs: &mut Specs, or_pot: bool) {
+    let row = |ui: &mut egui::Ui, name: &str, contents: &mut dyn FnMut(&mut egui::Ui)| {
+        ui.horizontal_wrapped(|ui| {
+            ui.spacing_mut().item_spacing.x = 3.0;
+            fixed_width(ui, 75.0, |ui| {
+                ui.weak(name);
+            });
+            contents(ui);
+        });
+    };
+    let mut show_kinds = |ui: &mut egui::Ui, group: &str| {
+        for kind in kind::of_group(group) {
+            let is_chosen = specs.kind == Some(kind);
+            if ui.selectable_label(is_chosen, kind.name).clicked() {
+                specs.kind = (!is_chosen).then_some(kind);
+            }
+        }
+    };
+    if kind::of_group(group).next().is_some() {
+        row(ui, "Type", &mut |ui| show_kinds(ui, group));
+    }
+    // "100k" can be a pot as well.
+    if or_pot {
+        row(ui, "Or a pot", &mut |ui| show_kinds(ui, POTS));
+    }
+    for (rating, values) in Rating::choices(group) {
+        row(ui, rating.name(), &mut |ui| {
+            for value in *values {
+                let current = specs.ratings.get(rating);
+                let is_chosen = current.is_some_and(|current| is_same(*current, *value));
+                if ui
+                    .selectable_label(is_chosen, rating.write(*value))
+                    .clicked()
+                {
+                    if is_chosen {
+                        specs.ratings.remove(rating);
+                    } else {
+                        specs.ratings.insert(*rating, *value);
+                    }
+                }
+            }
+        });
+    }
 }
 
 /// Returns the level that was clicked.
@@ -337,11 +612,22 @@ fn paint(level: Level) -> Color32 {
     }
 }
 
+/// The same for a value, with every type of it that is listed.
+pub fn show_value_levels(ui: &mut egui::Ui, stock: &mut Stock, entry: &Entry) {
+    let mut entries = stock.with_value(entry);
+    if entries.is_empty() {
+        entries.push(entry.clone());
+    }
+    for entry in &entries {
+        show_level(ui, stock, entry);
+    }
+}
+
 /// Shows whether a part is at hand. A click changes that, and adds the part if needed.
 pub fn show_level(ui: &mut egui::Ui, stock: &mut Stock, entry: &Entry) {
     ui.horizontal(|ui| {
         let current = stock.level(entry);
-        ui.label(format!("{} in my parts:", entry.name));
+        ui.label(format!("{} in my parts:", entry.full_name()));
         if let Some(level) = level_buttons(ui, entry, current) {
             stock.set(vec![(entry.clone(), Some(level))]);
         }
@@ -352,8 +638,12 @@ pub fn show_level(ui: &mut egui::Ui, stock: &mut Stock, entry: &Entry) {
 }
 
 fn shopping_list(items: &[Item]) -> String {
-    let lines = items
-        .iter()
-        .map(|item| format!("{} ({})", item.entry.name, item.level.name().to_lowercase()));
+    let lines = items.iter().map(|item| {
+        format!(
+            "{} ({})",
+            item.entry.full_name(),
+            item.level.name().to_lowercase()
+        )
+    });
     lines.collect::<Vec<_>>().join("\n")
 }

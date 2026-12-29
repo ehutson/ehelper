@@ -18,6 +18,7 @@ use super::texts::Place;
 use super::{Drawing, Kind, page_of, prop};
 use crate::inventory::needs::Needs;
 use crate::inventory::{Stock, needs_ui};
+use crate::parts::{self, Part};
 use crate::simulation::circuit::Circuit;
 use crate::simulation::saved::Saved;
 use crate::simulation::ui::Simulator;
@@ -60,7 +61,8 @@ struct Loaded {
     pictures: Vec<Picture>,
     /// For each page, a place on every net to write its voltage.
     net_places: Vec<(String, NetId, Point)>,
-    needs: Needs,
+    /// With the list of parts it was made with, which changes when the user edits a part.
+    needs: Option<(&'static [&'static Part], Needs)>,
 }
 
 impl Loaded {
@@ -77,12 +79,25 @@ impl Loaded {
         }
         Ok(Self {
             net_places: net_places(&drawing.scene),
-            needs: Needs::of(&Circuit::from_scene(&drawing.scene)),
+            // Not here: the part list with the user's changes is only on the window's thread.
+            needs: None,
             index: Index::new(&drawing.scene),
             meshes: Meshes::new(&drawing.scene),
             pictures,
             drawing,
         })
+    }
+}
+
+impl Loaded {
+    fn needs(&mut self) -> &Needs {
+        self.needs
+            .take_if(|(list, _)| !std::ptr::eq(*list, parts::all()));
+        let circuit = || Circuit::from_scene(&self.drawing.scene);
+        let (_, needs) = self
+            .needs
+            .get_or_insert_with(|| (parts::all(), Needs::of(&circuit())));
+        needs
     }
 }
 
@@ -260,7 +275,7 @@ impl Viewer {
                 self.load(ui.ctx());
             }
         }
-        if let Some(loaded) = &self.loaded {
+        if let Some(loaded) = &mut self.loaded {
             if self.is_simulating {
                 let simulator = self.simulator.get_or_insert_with(|| {
                     let circuit = Circuit::from_scene(&loaded.drawing.scene);
@@ -277,7 +292,7 @@ impl Viewer {
             } else if self.is_comparing {
                 let clicked = egui::Panel::right("kicad-needs")
                     .default_size(300.0)
-                    .show(ui, |ui| needs_ui::show(ui, &loaded.needs, stock))
+                    .show(ui, |ui| needs_ui::show(ui, loaded.needs(), stock))
                     .inner;
                 if let Some(target) = clicked.and_then(|reference| find_part(loaded, &reference)) {
                     self.go_to(target);
