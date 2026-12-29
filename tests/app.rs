@@ -565,6 +565,39 @@ fn a_range_adds_an_assortment_but_keeps_known_levels() {
 }
 
 #[test]
+fn a_note_shows_its_diagrams_and_the_text_of_a_broken_one() {
+    let (data, folder) = (tempfile::tempdir().unwrap(), tempfile::tempdir().unwrap());
+    let path = folder.path().join("chain.md");
+    let good = "```mermaid\nflowchart LR\n  Guitar --> Fuzz\n```\n";
+    let broken = "```mermaid\nflowchart LR\n  A[Guitar --> B\n```\n";
+    // The same diagram twice must not confuse the window.
+    fs::write(&path, format!("# Chain\n\n{good}\n{good}\n{broken}\nEnd")).unwrap();
+    let mut app = window(data.path());
+    add_project(&mut app, folder.path(), "Fuzz");
+    wait_for(&mut app, "chain.md");
+    click(&mut app, "chain.md");
+    click(&mut app, "Preview");
+
+    assert_eq!(app.query_all_by_label("Diagram").count(), 2);
+    let text = "flowchart LR\n  A[Guitar --> B";
+    assert!(app.query_by_label(text).is_some());
+    let problem = "Can't draw this diagram";
+    assert!(app.query_by_label_contains(problem).is_some());
+    assert!(app.query_by_label("End").is_some());
+
+    // The drawing follows the text.
+    click(&mut app, "Both");
+    app.get_by_role(Role::MultilineTextInput).focus();
+    app.run_steps(1);
+    app.key_press_modifiers(egui::Modifiers::COMMAND, egui::Key::A);
+    app.run_steps(1);
+    app.get_by_role(Role::MultilineTextInput).type_text(good);
+    app.run_steps(3);
+    assert_eq!(app.query_all_by_label("Diagram").count(), 1);
+    assert!(app.query_by_label_contains(problem).is_none());
+}
+
+#[test]
 fn a_schematic_lists_the_parts_that_are_missing() {
     let (data, folder) = (tempfile::tempdir().unwrap(), tempfile::tempdir().unwrap());
     copy_pedal(folder.path());

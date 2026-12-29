@@ -2,7 +2,7 @@
 
 A native desktop workbench for electronics projects on Ubuntu, focused on guitar pedals and solid-state audio.
 
-- **Projects:** point it at a folder you already have. It lists the files by kind, shows images, edits Markdown notes with a preview, edits CSV files in a grid, and opens everything else in its own app. The arrow keys move through the files.
+- **Projects:** point it at a folder you already have. It lists the files by kind, shows images, edits Markdown notes with a preview that also draws Mermaid diagrams, edits CSV files in a grid, and opens everything else in its own app. The arrow keys move through the files.
 - **KiCad schematics and boards:** view them in the app without KiCad installed. Click a part or a connection to see what it is and light up its whole net, search for either, go through the sheets, and switch board layers on and off. The view follows the file when KiCad saves it.
 - **Simulation:** press Simulate beside a schematic to see DC voltages on the drawing, and its frequency response, waveform and distortion. Set the supply, signal and pots, and pick another input or output by clicking a wire. Sweep shows a pot at five positions at once. A guitar recording can be sent through the circuit, to hear it before building it. KiCad isn't needed and the schematic isn't changed. It uses [ngspice](https://ngspice.sourceforge.io).
 - **Calculators:** op-amp, transistor and JFET stages, RC filters, Big Muff, Fender/Marshall/Vox and Baxandall tone controls, dividers, LED resistors, power supplies, power amps and heatsinks, levels, and standard values. Those about a circuit draw it with your values. Results can be saved to a project and reopened.
@@ -41,6 +41,19 @@ On the Recording page, choose a recording of a guitar plugged straight into an a
 
 The original and the result are played equally loud, and you can switch between them while they play. Speakers aren't simulated, so distortion sounds harsher than through a guitar amp.
 
+## Diagrams in notes
+
+A block that starts with ` ```mermaid ` is drawn as a diagram in the preview. That suits signal chains, block diagrams and build steps:
+
+````markdown
+```mermaid
+flowchart LR
+    Guitar --> Buffer --> Clipping --> Tone --> Amp
+```
+````
+
+[Mermaid's guide](https://mermaid.js.org/intro/) has the syntax and the other kinds, such as sequence, state and Gantt diagrams. If a diagram can't be drawn, its text is shown with the reason. Diagrams are drawn by the app itself, so they work offline and can look a little different than on GitHub.
+
 ## KiCad and ngspice updates
 
 Once a day, when it starts, the app asks gitlab.com, launchpad.net and sourceforge.net for the newest version numbers. You can turn that off on the Updates page. Nothing is installed until you press the button and give your password, and the page shows the commands it runs.
@@ -61,6 +74,8 @@ Removing a project from the app never deletes its folder. Set `EHELPER_DATA_DIR`
 ## Code layout
 
 One module per feature: `projects`, `calculators`, `parts`, `identify`, `inventory`, `kicad`, `simulation` and `updates`. In each, `ui.rs` draws the page, with larger pieces such as `image_view.rs`, `table_editor.rs` and `circuit_ui.rs` next to it. The other files hold logic that doesn't depend on the UI. `app.rs` connects them.
+
+`src/projects/diagram.rs` draws Mermaid diagrams with the [merman](https://github.com/Latias94/merman) library, and `diagram_view.rs` shows them.
 
 To add a calculator, describe its fields and formula in a new file in `src/calculators` and list it in `ALL` in `mod.rs`. The page, saving and reopening then work without more code. If it is about a circuit, add a drawing too (`circuit.rs`). The tests check that every drawing is fully connected, and that the filters and tone controls behave as drawn.
 

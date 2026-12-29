@@ -5,12 +5,11 @@ use std::sync::mpsc::{self, Receiver, TryRecvError};
 use std::thread;
 
 use eframe::egui::{self, RichText};
-use egui_commonmark::CommonMarkCache;
 
 use super::autosave::Autosave;
 use super::files::{self, FileKind, Listing, ProjectFile};
 use super::image_view::{ImageAction, ImageView, Zoom};
-use super::note_editor::{NoteEditor, NoteMode};
+use super::note_editor::{NoteEditor, NoteMode, Preview};
 use super::notes;
 use super::store::{Calculation, Project, Store};
 use super::table_editor::TableEditor;
@@ -43,7 +42,7 @@ pub struct ProjectsPage {
     projects: Vec<Project>,
     current: Option<Workspace>,
     dialog: Option<Dialog>,
-    markdown: CommonMarkCache,
+    preview: Preview,
     had_focus: bool,
     image_zoom: Zoom,
 }
@@ -135,7 +134,7 @@ impl ProjectsPage {
             workspace.show(
                 ui,
                 &mut self.dialog,
-                &mut self.markdown,
+                &mut self.preview,
                 &mut self.image_zoom,
                 stock,
                 &mut events,
@@ -613,7 +612,7 @@ impl Workspace {
         &mut self,
         ui: &mut egui::Ui,
         dialog: &mut Option<Dialog>,
-        markdown: &mut CommonMarkCache,
+        preview: &mut Preview,
         image_zoom: &mut Zoom,
         stock: &mut Stock,
         events: &mut Vec<Event>,
@@ -648,7 +647,7 @@ impl Workspace {
             OpenItem::Calculations => {
                 show_calculations(ui, &self.calculations, dialog, events);
             }
-            OpenItem::Note(editor) => editor.show(ui, &name, markdown),
+            OpenItem::Note(editor) => editor.show(ui, &name, preview),
             OpenItem::Table(editor) => editor.show(ui, &name),
             OpenItem::Image(view) => image_action = view.show(ui, &name, image_zoom),
             OpenItem::Kicad(viewer) => {
