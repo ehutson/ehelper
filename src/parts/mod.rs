@@ -249,7 +249,7 @@ pub fn find(number: &str) -> Option<&'static Part> {
 }
 
 /// True when `wanted` is `number` with a maker's suffix, such as TL072CP for TL072.
-fn is_suffixed(wanted: &str, number: &str) -> bool {
+pub(crate) fn is_suffixed(wanted: &str, number: &str) -> bool {
     // A digit would make it a different part: 2N39045 isn't a 2N3904.
     number.len() >= 4
         && wanted
@@ -257,7 +257,7 @@ fn is_suffixed(wanted: &str, number: &str) -> bool {
             .is_some_and(|rest| rest.starts_with(|c: char| c.is_ascii_alphabetic()))
 }
 
-fn simplify(text: &str) -> String {
+pub(crate) fn simplify(text: &str) -> String {
     text.chars()
         .filter(char::is_ascii_alphanumeric)
         .map(|c| c.to_ascii_uppercase())

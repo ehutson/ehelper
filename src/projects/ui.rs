@@ -14,6 +14,7 @@ use super::notes;
 use super::store::{Calculation, Project, Store};
 use super::table_editor::TableEditor;
 use super::text_file::TextFile;
+use crate::inventory::Stock;
 use crate::kicad;
 use crate::kicad::ui::Viewer;
 use crate::notice::Notice;
@@ -116,7 +117,7 @@ impl ProjectsPage {
         self.current.as_mut().is_none_or(Workspace::flush)
     }
 
-    pub fn show(&mut self, ui: &mut egui::Ui, store: &Store) -> Vec<Event> {
+    pub fn show(&mut self, ui: &mut egui::Ui, store: &Store, stock: &mut Stock) -> Vec<Event> {
         let mut events = Vec::new();
         self.refresh_on_focus(ui.ctx());
 
@@ -134,6 +135,7 @@ impl ProjectsPage {
                 &mut self.dialog,
                 &mut self.preview,
                 &mut self.image_zoom,
+                stock,
                 &mut events,
             );
         } else {
@@ -611,6 +613,7 @@ impl Workspace {
         dialog: &mut Option<Dialog>,
         preview: &mut Preview,
         image_zoom: &mut Zoom,
+        stock: &mut Stock,
         events: &mut Vec<Event>,
     ) {
         egui::Panel::top("project-header").show(ui, |ui| {
@@ -647,7 +650,7 @@ impl Workspace {
             OpenItem::Table(editor) => editor.show(ui, &name),
             OpenItem::Image(view) => image_action = view.show(ui, &name, image_zoom),
             OpenItem::Kicad(viewer) => {
-                if viewer.show(ui, &name) {
+                if viewer.show(ui, &name, stock) {
                     open_externally(viewer.path(), events);
                 }
             }

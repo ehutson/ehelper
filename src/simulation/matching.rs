@@ -73,7 +73,7 @@ type Jobs = BTreeMap<String, Terminal>;
 
 /// What a part seems to be, before its value is looked at.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-enum Shape {
+pub(crate) enum Shape {
     Resistor,
     Capacitor,
     Inductor,
@@ -147,7 +147,7 @@ fn unsettled(part: &Part, problem: String, choice: Choice) -> Unsettled {
     }
 }
 
-fn shape(part: &Part) -> Shape {
+pub(crate) fn shape(part: &Part) -> Shape {
     let symbol = part.symbol.rsplit(':').next().unwrap_or_default();
     let symbol = symbol.to_uppercase();
     let letters: String = part
