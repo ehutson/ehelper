@@ -178,12 +178,7 @@ impl Stock {
 }
 
 fn sort(items: &mut [Item]) {
-    items.sort_by(|a, b| {
-        let (a, b) = (a.entry.order(), b.entry.order());
-        a.0.cmp(&b.0)
-            .then(a.1.total_cmp(&b.1))
-            .then_with(|| a.2.cmp(&b.2))
-    });
+    items.sort_by(|a, b| a.entry.compare(&b.entry));
 }
 
 #[cfg(test)]

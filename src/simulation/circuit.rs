@@ -23,6 +23,8 @@ pub struct Part {
     pub pins: Vec<Pin>,
     /// Marked "do not populate" or "exclude from simulation".
     pub excluded: bool,
+    /// Marked "do not populate" or "exclude from bill of materials".
+    pub not_bought: bool,
 }
 
 #[derive(Debug, Clone, Default, PartialEq)]
@@ -75,6 +77,7 @@ impl Circuit {
                         .collect(),
                     pins: vec![],
                     excluded: text("dnp") == "true" || text("exclude_from_sim") == "true",
+                    not_bought: text("dnp") == "true" || text("in_bom") == "false",
                 });
                 parts.len() - 1
             });

@@ -8,7 +8,7 @@ A native desktop workbench for electronics projects on Ubuntu, focused on guitar
 - **Calculators:** op-amp, transistor and JFET stages, RC filters, Big Muff, Fender/Marshall/Vox and Baxandall tone controls, dividers, LED resistors, power supplies, power amps and heatsinks, levels, and standard values. Those about a circuit draw it with your values. Results can be saved to a project and reopened.
 - **Look up parts:** pin orders, key values and datasheets for common pedal and solid-state audio parts, by number or type.
 - **Identify parts:** resistor color bands in both directions, capacitor markings, and SMD resistor codes.
-- **My parts:** what you have at home, marked have, low or out. Type `4k7, 100n, TL072 low` and press Enter to add parts, and click to change them. Look up parts and Identify parts have the same buttons. Low and out make up the shopping list.
+- **My parts:** what you have at home, marked have, low or out. Type `4k7, 100n, TL072 low` and press Enter to add parts, and click to change them. Look up parts and Identify parts have the same buttons. Low and out make up the shopping list. **Missing parts** above a schematic compares it with your parts, and can put what is missing on that list.
 - **Updates:** tells you when a newer KiCad or ngspice is out, and installs it with Ubuntu's own package tools.
 
 Values can be typed the way they appear on a schematic: `4k7`, `47n`, `2M2`, `0.047u`.
@@ -72,7 +72,7 @@ To add a calculator, describe its fields and formula in a new file in `src/calcu
 
 `src/updates` finds what is installed (`installed.rs`), asks what is newest (`online.rs`), and runs the installation (`install.rs`). Its tests replace the computer and the internet (`system.rs`). To ask the real servers, run `cargo test asks_the_real_servers -- --ignored`. After comparing the viewer with a new major version of KiCad, raise `VIEWER_KNOWS_KICAD`.
 
-`src/inventory/entry.rs` reads typed parts and gives each one name, so `4k7` and `4700` are the same resistor. Counts are left out on purpose.
+`src/inventory/entry.rs` reads typed parts and gives each one name, so `4k7` and `4700` are the same resistor. Counts are left out on purpose. `needs.rs` reads the parts of a schematic and decides which of yours will do.
 
 To add a part, add it to a file in `src/parts/catalog`. Pin orders and values go under the datasheet you read them from. List pins starting at pin 1, and check that the maker numbers its drawing the same way as the app's: some makers number the TO-92 from the other side. If the datasheet only shows a drawing and you took the order from KiCad, set `source = "kicad"`.
 

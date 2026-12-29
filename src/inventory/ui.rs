@@ -303,7 +303,11 @@ fn show_item(
 }
 
 /// Returns the level that was clicked.
-fn level_buttons(ui: &mut egui::Ui, entry: &Entry, current: Option<Level>) -> Option<Level> {
+pub(super) fn level_buttons(
+    ui: &mut egui::Ui,
+    entry: &Entry,
+    current: Option<Level>,
+) -> Option<Level> {
     let mut clicked = None;
     for level in Level::ALL {
         let selected = current == Some(level);
