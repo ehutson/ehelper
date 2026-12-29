@@ -1,6 +1,8 @@
 //! Projects: a folder on disk with its files, notes and saved calculations.
 
 mod autosave;
+mod diagram;
+mod diagram_view;
 mod files;
 mod image_view;
 mod note_editor;
