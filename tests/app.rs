@@ -628,3 +628,65 @@ fn a_schematic_lists_the_parts_that_are_missing() {
     click(&mut app, "My parts");
     assert!(app.query_by_label("Shopping list (4)").is_some());
 }
+
+#[test]
+fn parts_have_types_ratings_and_categories() {
+    let data = tempfile::tempdir().unwrap();
+    let mut app = window(data.path());
+    click(&mut app, "My parts");
+    let add = |app: &mut Window, text: &str| {
+        type_into(app, "Add or find parts", text);
+        press(app, egui::Key::Enter);
+    };
+    // A chosen type stays for the next parts.
+    type_into(&mut app, "Add or find parts", "10k");
+    click(&mut app, "metal film");
+    click(&mut app, "1%");
+    add(&mut app, "10k");
+    add(&mut app, "22k");
+    assert!(app.query_by_label("Added 22 kΩ metal film 1%").is_some());
+
+    // "10k" now means the chosen type, and either of the two without a choice.
+    add(&mut app, "10k carbon 5%, 22n film 50V, 47n film");
+    type_into(&mut app, "Add or find parts", "10k low");
+    let hint = "Enter changes 10 kΩ metal film 1% from have to low";
+    assert!(app.query_by_label(hint).is_some());
+    click(&mut app, "metal film");
+    click(&mut app, "1%");
+    let question = "Which one? You have 10 kΩ carbon film 5% and 10 kΩ metal film 1%. \
+                    Type more of it, or pick below.";
+    assert!(app.query_by_label(question).is_some());
+
+    // Several at once, and then one.
+    type_into(&mut app, "Add or find parts", " ");
+    click(&mut app, "Set type and ratings of 2…");
+    click(&mut app, "100V");
+    click(&mut app, "Save");
+    let change = "Change 22 nF film 50V";
+    assert!(app.query_by_label(change).is_some(), "it was set already");
+    assert!(app.query_by_label("Change 47 nF film 100V").is_some());
+    click(&mut app, change);
+    click(&mut app, "polyester");
+    click(&mut app, "Save");
+    assert!(app.query_by_label("Change 22 nF polyester 50V").is_some());
+    type_into(&mut app, "Add or find parts", "polyester");
+    assert!(app.query_by_label("Change 47 nF film 100V").is_none());
+
+    // The number shows what it is, and a wrong guess can be put right.
+    add(&mut app, "ss9018, gizmo");
+    type_into(&mut app, "Add or find parts", " ");
+    assert!(app.query_by_label("Bipolar transistors").is_some());
+    click(&mut app, "Change gizmo");
+    type_into(&mut app, "Name", "Gizmo 2");
+    type_into(&mut app, "or a new one", "Synth parts");
+    click(&mut app, "Save");
+    drop(app);
+    let mut app = window(data.path());
+    click(&mut app, "My parts");
+    assert!(app.query_by_label("Synth parts").is_some());
+    click(&mut app, "Change Gizmo 2");
+    click(&mut app, "Hardware");
+    click(&mut app, "Save");
+    assert!(app.query_by_label("Synth parts").is_none());
+    assert!(app.query_by_label("Moved Gizmo 2 to Hardware").is_some());
+}

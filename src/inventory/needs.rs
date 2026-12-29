@@ -1,7 +1,9 @@
 //! The parts that a schematic needs, and which of them are at hand.
 
-use super::entry::{CAPACITORS, INDUCTORS, OTHER, POTS, RESISTORS};
-use super::{Entry, Item, Level};
+use super::entry::{CAPACITORS, POTS};
+use super::kind::{self, Kind};
+use super::specs::Rating;
+use super::{Entry, Item, Level, Specs};
 use crate::parts;
 use crate::simulation::circuit::{Circuit, Part};
 use crate::simulation::matching::{HENRY, Shape, shape};
@@ -21,6 +23,8 @@ pub struct Need {
     pub entry: Entry,
     /// Where it is used: "R1", "R4".
     pub references: Vec<String>,
+    /// The type isn't written in the schematic, but follows from the footprint or symbol.
+    pub is_type_guessed: bool,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -52,13 +56,17 @@ impl Needs {
         for part in circuit.parts.iter().filter(|part| !part.not_bought) {
             let reference = part.reference.clone();
             match read(part) {
-                Reading::Needs(entry) => {
+                Reading::Needs(entry, is_type_guessed) => {
                     let known = needs.parts.iter_mut().find(|need| need.entry == entry);
                     match known {
-                        Some(need) => need.references.push(reference),
+                        Some(need) => {
+                            need.references.push(reference);
+                            need.is_type_guessed &= is_type_guessed;
+                        }
                         None => needs.parts.push(Need {
                             entry,
                             references: vec![reference],
+                            is_type_guessed,
                         }),
                     }
                 }
@@ -78,7 +86,7 @@ impl Need {
     pub fn compare<'a>(&self, items: &'a [Item]) -> Match<'a> {
         let mut best = Match::Missing;
         for item in items.iter().filter(|item| item.level != Level::Out) {
-            let found = match fit(&self.entry, &item.entry) {
+            let found = match self.fit(&item.entry) {
                 Some(Fit::Same) if item.level == Level::Have => Match::Have(item),
                 Some(Fit::Same) => Match::Low(item),
                 Some(Fit::Similar) => Match::Similar(item),
@@ -97,8 +105,16 @@ impl Need {
         format!(
             "{}× {} ({references})",
             self.references.len(),
-            self.entry.name
+            self.entry.full_name()
         )
+    }
+
+    fn fit(&self, item: &Entry) -> Option<Fit> {
+        // A guess is no reason to doubt a part that is listed without its type.
+        if self.is_type_guessed && item.specs.kind.is_none() {
+            return fit(&self.entry.with_kind(None), item);
+        }
+        fit(&self.entry, item)
     }
 }
 
@@ -114,7 +130,8 @@ impl Match<'_> {
 }
 
 enum Reading {
-    Needs(Entry),
+    /// And whether its type is a guess.
+    Needs(Entry, bool),
     Unclear,
     /// Only there for KiCad's own simulation.
     NotAPart,
@@ -142,9 +159,9 @@ fn read(part: &Part) -> Reading {
             Some(Entry::named(&text))
         }
         _ if is_unset => None,
-        Shape::Resistor => with_value(value, OHM, RESISTORS),
-        Shape::Capacitor => with_value(value, FARAD, CAPACITORS),
-        Shape::Inductor => with_value(value, HENRY, INDUCTORS),
+        Shape::Resistor => with_value(value, OHM),
+        Shape::Capacitor => with_value(value, FARAD),
+        Shape::Inductor => with_value(value, HENRY),
         Shape::Pot => pot(value, symbol, part.pins.len()),
         Shape::Switch => {
             let lower = value.to_lowercase();
@@ -159,25 +176,87 @@ fn read(part: &Part) -> Reading {
             // A ferrite bead marked 100R isn't a resistor.
             .filter(|entry| entry.value.is_none()),
     };
-    entry.map_or(Reading::Unclear, Reading::Needs)
+    let Some(entry) = entry else {
+        return Reading::Unclear;
+    };
+    if entry.value.is_none() {
+        return Reading::Needs(entry, false);
+    }
+    let entry = entry.filled(&specs_in_fields(part, entry.group));
+    match guess_kind(part, entry.group).filter(|_| entry.specs.kind.is_none()) {
+        Some(kind) => Reading::Needs(entry.with_kind(Some(kind)), true),
+        None => Reading::Needs(entry, false),
+    }
+}
+
+/// The type and ratings that are written in fields of their own.
+fn specs_in_fields(part: &Part, group: &str) -> Specs {
+    let mut specs = Specs::default();
+    for (name, value) in &part.fields {
+        let name = name.to_lowercase();
+        let rating = match name.as_str() {
+            "type" | "dielectric" | "material" | "composition" | "technology" | "taper" => {
+                let mut words = value.split_whitespace().map(str::to_owned).collect();
+                specs.kind = specs.kind.or(kind::take(group, &mut words));
+                continue;
+            }
+            "tolerance" => Rating::Tolerance,
+            "power" | "wattage" | "watts" | "power rating" => Rating::Power,
+            "voltage" | "voltage rating" | "rated voltage" => Rating::Voltage,
+            "current" | "current rating" | "rated current" => Rating::Current,
+            _ => continue,
+        };
+        if let Some(value) = rating.read_field(value) {
+            specs.ratings.insert(rating, value);
+        }
+    }
+    specs
+}
+
+/// What a capacitor usually is in KiCad's own footprints and symbols.
+fn guess_kind(part: &Part, group: &str) -> Option<&'static Kind> {
+    if group != CAPACITORS {
+        return None;
+    }
+    let footprint = part.field("Footprint").unwrap_or_default();
+    let (library, footprint) = footprint.split_once(':').unwrap_or(("", footprint));
+    let starts = |start| footprint.starts_with(start);
+    let name = if library.contains("Tantal") || footprint.contains("Tantal") {
+        "tantalum"
+    } else if starts("CP_") {
+        "electrolytic"
+    } else if starts("C_Disc") || library == "Capacitor_SMD" && starts("C_") {
+        "ceramic"
+    } else if starts("C_Rect") {
+        "film"
+    } else if part.symbol.ends_with(":C_Polarized") {
+        "electrolytic"
+    } else {
+        return None;
+    };
+    kind::named(name).find(|kind| kind.group == group)
 }
 
 /// `100n/50V` as "100 nF 50V".
-fn with_value(text: &str, unit: &str, group: &'static str) -> Option<Entry> {
+fn with_value(text: &str, unit: &str) -> Option<Entry> {
     let value = part_value(text, unit)?;
-    let mut name = units::format(value, unit);
+    let mut details = vec![];
     if units::parse(text, unit).is_err() {
-        let words = text.split([' ', '/', ',', ';', '_', '(', ')']);
-        for detail in words.filter(|word| !word.is_empty()).skip(1) {
-            name = format!("{name} {detail}");
+        for word in text.split([' ', ',', ';', '_', '(', ')']) {
+            let mut word = word;
+            // "100n/50V" is two words, but "1/4W" is one.
+            while Rating::read(word).is_none()
+                && let Some((first, rest)) = word.split_once('/')
+            {
+                details.push(first.to_owned());
+                word = rest;
+            }
+            details.push(word.to_owned());
         }
+        details.retain(|word| !word.is_empty());
+        details.remove(0);
     }
-    Some(Entry {
-        name,
-        group,
-        value: Some(value),
-        part: None,
-    })
+    Some(Entry::with_details(value, unit, details))
 }
 
 fn pot(text: &str, symbol: &str, pins: usize) -> Option<Entry> {
@@ -213,9 +292,8 @@ fn fit(need: &Entry, item: &Entry) -> Option<Fit> {
     if need == item {
         return Some(Fit::Same);
     }
-    if let (Some(wanted), Some(value)) = (need.value, item.value) {
-        let is_same = need.group == item.group && (wanted - value).abs() <= wanted.abs() * 1e-6;
-        return is_same.then(|| fit_details(need, item)).flatten();
+    if need.has_same_value(item) {
+        return fit_details(need, item);
     }
     if need.value.is_some() || item.value.is_some() {
         return None;
@@ -228,29 +306,18 @@ fn fit(need: &Entry, item: &Entry) -> Option<Fit> {
 
 /// For parts of the same value. "10 kΩ 1%" will do for "10 kΩ", but maybe not the other way.
 fn fit_details(need: &Entry, item: &Entry) -> Option<Fit> {
-    let details = |entry: &Entry| -> Vec<String> {
-        let words = entry.name.split_whitespace();
-        // The unit is a word of its own, except in "B100K".
-        let has_taper = entry.name.starts_with(|c: char| c.is_ascii_alphabetic());
-        words
-            .skip(if has_taper { 1 } else { 2 })
-            .map(str::to_lowercase)
-            .collect()
-    };
-    let (mut wanted, found) = (details(need), details(item));
-    if need.group == POTS {
-        let is_trimmer = |words: &[String]| words.iter().any(|word| word.starts_with("trim"));
-        if is_trimmer(&wanted) != is_trimmer(&found) {
-            return None;
-        }
-        let taper = |entry: &Entry| entry.name.chars().next().filter(char::is_ascii_alphabetic);
-        if !is_trimmer(&wanted) && (taper(need).is_none() || taper(need) != taper(item)) {
-            return Some(Fit::Similar);
-        }
-        wanted.retain(|word| word != "pot" && !word.starts_with("trim"));
+    if need.is_trimmer() != item.is_trimmer() {
+        return None;
     }
-    let has_all = wanted.iter().all(|word| found.contains(word));
-    Some(if has_all { Fit::Same } else { Fit::Similar })
+    // Any resistor will do if no type is asked for, but a pot's taper always matters.
+    let is_known = need.group != POTS || need.specs.kind.is_some();
+    Some(
+        if is_known && item.specs.will_do_for(&need.specs) && need.details_in(item) {
+            Fit::Same
+        } else {
+            Fit::Similar
+        },
+    )
 }
 
 /// For part numbers. A maker's prefix and a package suffix don't matter: LM7805CT is a 7805.
@@ -294,7 +361,8 @@ fn last_digits(number: &str) -> &str {
 
 /// For things such as "red LED", which "5mm red LED" is as well.
 fn fit_words(need: &Entry, item: &Entry) -> Option<Fit> {
-    if need.group != OTHER || item.group != OTHER {
+    let goes_by_words = |entry: &Entry| entry.value.is_none() && entry.part.is_none();
+    if !goes_by_words(need) || !goes_by_words(item) {
         return None;
     }
     let words = |entry: &Entry| -> Vec<String> {
@@ -351,6 +419,8 @@ mod tests {
             ("R1", "Device:R", "10k 1%", &two, Some("10 kΩ 1%")),
             ("R1", "Device:R", "R", &two, None),
             ("C1", "Device:C", "100N/50V", &two, Some("100 nF 50V")),
+            ("R1", "Device:R", "10k/1/4W", &two, Some("10 kΩ 1/4W")),
+            ("R1", "Device:R", "4k7_1%", &two, Some("4.7 kΩ 1%")),
             // Nobody can tell whether this is in microfarads.
             ("C1", "Device:C", "0.1", &two, None),
             ("L1", "Device:L", "10mH", &two, Some("10 mH")),
@@ -420,13 +490,24 @@ mod tests {
             ("10k 1%", "10k", Some(Fit::Similar)),
             ("10k", "10n", None),
             ("10k", "10k trimmer", None),
-            ("10u 16V", "10u 25V", Some(Fit::Similar)),
+            ("10u 16V", "10u 25V", Some(Fit::Same)),
+            ("10u 25V", "10u 16V", Some(Fit::Similar)),
+            ("10k 5% 1/4W", "10k mf 1% 1/2W", Some(Fit::Same)),
+            ("10k 1/2W", "10k 1/4W", Some(Fit::Similar)),
             ("A500K", "A500K", Some(Fit::Same)),
             ("A500K", "B500K", Some(Fit::Similar)),
             ("100k pot", "B100K", Some(Fit::Similar)),
             ("B100K", "100k trimmer", None),
             ("10k trimmer", "10k trimmer", Some(Fit::Same)),
             ("B100K dual", "B100K", Some(Fit::Similar)),
+            ("10k", "10k metal film", Some(Fit::Same)),
+            ("10k metal film", "10k", Some(Fit::Similar)),
+            ("10k metal film", "10k carbon", Some(Fit::Similar)),
+            ("100n film", "100n polyester", Some(Fit::Same)),
+            ("100n polyester", "100n film", Some(Fit::Similar)),
+            ("10u electrolytic", "10u bipolar", Some(Fit::Same)),
+            ("10u bipolar", "10u electrolytic", Some(Fit::Similar)),
+            ("10k trimmer", "10k multi-turn trimmer", Some(Fit::Same)),
             ("TL072", "TL072CP", Some(Fit::Same)),
             ("TL072CP", "TL072", Some(Fit::Similar)),
             ("TL072", "TL074", None),
@@ -452,10 +533,57 @@ mod tests {
     }
 
     #[test]
+    fn takes_the_type_from_fields_and_footprints() {
+        let need = |symbol: &str, value: &str, field: (&str, &str)| {
+            let mut part = part("C1", symbol, value, &["", ""]);
+            part.fields.insert(field.0.to_owned(), field.1.to_owned());
+            needs(vec![part]).parts.remove(0)
+        };
+        let from = |footprint| need("Device:C", "100n", ("Footprint", footprint));
+        for (footprint, name) in [
+            ("Capacitor_THT:C_Rect_L7.2mm_W2.5mm_P5.00mm", "100 nF film"),
+            (
+                "Capacitor_THT:C_Disc_D5.0mm_W2.5mm_P5.00mm",
+                "100 nF ceramic",
+            ),
+            (
+                "Capacitor_THT:CP_Radial_D5.0mm_P2.00mm",
+                "100 nF electrolytic",
+            ),
+            (
+                "Capacitor_THT:CP_Radial_Tantal_D5.5mm_P5.00mm",
+                "100 nF tantalum",
+            ),
+            ("Capacitor_SMD:C_0805_2012Metric", "100 nF ceramic"),
+            ("Capacitor_THT:C_Axial_L12.0mm", "100 nF"),
+        ] {
+            assert_eq!(from(footprint).entry.name, name);
+        }
+        let film = from("Capacitor_THT:C_Rect_L7.2mm_W2.5mm_P5.00mm");
+        let fit = |need: &Need, item| need.fit(&Entry::read(item).unwrap());
+        assert!(film.is_type_guessed);
+        assert_eq!(fit(&film, "100n"), Some(Fit::Same));
+        assert_eq!(fit(&film, "100n mylar"), Some(Fit::Same));
+        assert_eq!(fit(&film, "100n ceramic"), Some(Fit::Similar));
+
+        let rated = need("Device:C", "100n", ("Voltage", "50"));
+        assert_eq!(rated.entry.name, "100 nF 50V");
+        let written = need("Device:C", "100n", ("Dielectric", "C0G"));
+        assert_eq!(written.entry.name, "100 nF C0G");
+        assert!(!written.is_type_guessed);
+        assert_eq!(fit(&written, "100n"), Some(Fit::Similar));
+        assert_eq!(
+            need("Device:C_Polarized", "10u", ("", "")).entry.name,
+            "10 µF electrolytic"
+        );
+    }
+
+    #[test]
     fn prefers_the_best_match() {
         let need = Need {
             entry: Entry::read("10k").unwrap(),
             references: vec!["R1".into()],
+            is_type_guessed: false,
         };
         let item = |text, level| Item {
             entry: Entry::read(text).unwrap(),

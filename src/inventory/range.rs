@@ -3,14 +3,15 @@
 use crate::calculators::Series;
 use crate::units::{self, FARAD, OHM};
 
-use super::Entry;
+use super::{Entry, Specs};
 
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq)]
 pub struct Range {
     pub capacitors: bool,
     pub series: Series,
     pub from: String,
     pub to: String,
+    pub specs: Specs,
 }
 
 impl Range {
@@ -20,6 +21,7 @@ impl Range {
             series: Series::E12,
             from: "10".into(),
             to: "1M".into(),
+            specs: Specs::default(),
         }
     }
 
@@ -29,6 +31,7 @@ impl Range {
             series: Series::E6,
             from: "100p".into(),
             to: "1u".into(),
+            specs: Specs::default(),
         }
     }
 
@@ -56,7 +59,7 @@ impl Range {
         let entries: Vec<_> = (decade(from) - 1..=decade(to) + 1)
             .flat_map(|exponent| base.iter().map(move |value| value * 10f64.powi(exponent)))
             .filter(|value| *value >= from * (1.0 - 1e-9) && *value <= to * (1.0 + 1e-9))
-            .filter_map(|value| Entry::read(&units::format(value, unit)))
+            .map(|value| Entry::with_details(value, unit, vec![]).filled(&self.specs))
             .collect();
         if entries.is_empty() {
             Err("There are no values in that range".to_owned())
