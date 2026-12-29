@@ -3,6 +3,7 @@
 mod board;
 mod canvas;
 mod details;
+pub mod launch;
 mod mesh;
 mod picture;
 mod schematic;
