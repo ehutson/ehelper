@@ -7,7 +7,7 @@ use ehelper::kicad;
 use ehelper::simulation::circuit::{Circuit, Part, Pin};
 use ehelper::simulation::models::{BUILT_IN, Family, Library, ModelFile, Spread};
 use ehelper::simulation::netlist::{self, Netlist};
-use ehelper::simulation::ngspice::{Stop, bias_and_response, waveforms};
+use ehelper::simulation::ngspice::{Error, Stop, bias_and_response, play_through, waveforms};
 use ehelper::simulation::results::{Distortion, Waveform};
 use ehelper::simulation::setup::{Pick, Setup};
 
@@ -348,6 +348,65 @@ fn a_makers_model_replaces_the_apps_own() {
     assert_eq!(blocked.parts.len(), 3);
     circuit.parts.retain(|part| part.reference.starts_with('R'));
     assert!(netlist::write(&circuit, &setup, &Library::default()).is_ok());
+}
+
+fn sine(frequency: f64, volts: f64, seconds: f64) -> Vec<f32> {
+    let step = std::f64::consts::TAU * frequency / 48_000.0;
+    let samples = 0..(seconds * 48_000.0) as usize;
+    samples
+        .map(|i| (volts * (step * i as f64).sin()) as f32)
+        .collect()
+}
+
+/// The strength of one frequency in the second half.
+fn strength(samples: &[f32], frequency: f64) -> f64 {
+    let half = &samples[samples.len() / 2..];
+    let step = std::f64::consts::TAU * frequency / 48_000.0;
+    let (mut re, mut im) = (0.0, 0.0);
+    for (i, sample) in half.iter().enumerate() {
+        re += f64::from(*sample) * (step * i as f64).cos();
+        im += f64::from(*sample) * (step * i as f64).sin();
+    }
+    re.hypot(im) * 2.0 / half.len() as f64
+}
+
+#[test]
+fn a_recording_comes_out_like_a_test_signal() {
+    // Two tones at once, half of one and a tenth of the other.
+    let filter = circuit("R1 10k IN OUT\nR2 10k OUT GND\nC1 1.59n OUT GND");
+    let mut setup = Setup::guess(&filter);
+    "1".clone_into(&mut setup.source);
+    let netlist = written(&filter, &setup);
+    let (low, high) = (sine(200.0, 0.5, 0.2), sine(10_000.0, 0.5, 0.2));
+    let both: Vec<f32> = low.iter().zip(&high).map(|(a, b)| a + b).collect();
+    let stop = Stop::default();
+    let found = play_through(&netlist, Spread::Typical, &both, &stop).unwrap();
+    assert_eq!(found.len(), both.len());
+    let (_, response) = bias_and_response(&netlist, Spread::Typical, &stop).unwrap();
+    for frequency in [200.0, 10_000.0] {
+        let expected = response.iter().find(|p| p[0] >= frequency * 0.999).unwrap()[1];
+        let gain = 20.0 * (strength(&found, frequency) / 0.5).log10();
+        assert_near(gain, expected, 0.3);
+    }
+
+    // Clipping gives the same harmonics as the distortion page.
+    let clipper = circuit("R1 1k IN OUT\nD1 1N4148 A=OUT K=GND\nD2 1N4148 A=GND K=OUT");
+    let mut setup = Setup::guess(&clipper);
+    "1".clone_into(&mut setup.level);
+    let netlist = written(&clipper, &setup);
+    let [_, wave] = waveforms(&netlist, Spread::Typical, &stop).unwrap();
+    let expected = wave.distortion(1000.0).unwrap();
+    let signal = sine(1000.0, 1.0, 0.1);
+    let found = play_through(&netlist, Spread::Typical, &signal, &stop).unwrap();
+    let share = |n: f64| strength(&found, n * 1000.0) / strength(&found, 1000.0);
+    assert_near(share(3.0), expected.harmonics[1], 0.002);
+    assert_near(share(9.0), expected.harmonics[7], 0.002);
+    // 25 kHz and up don't fit, and would come back as other notes.
+    assert!(share(23.0 / 2.0) < 1e-3);
+
+    stop.stop();
+    let stopped = play_through(&netlist, Spread::Typical, &signal, &stop);
+    assert_eq!(stopped, Err(Error::Stopped));
 }
 
 fn pedal() -> Circuit {

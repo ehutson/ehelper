@@ -29,6 +29,33 @@ pub struct Setup {
     pub switches: BTreeMap<String, bool>,
     /// Choices for parts that the app couldn't settle, or got wrong.
     pub picks: BTreeMap<String, Pick>,
+    /// The pot that is shown at several positions.
+    pub sweep: Option<String>,
+    pub recording: RecordingSetup,
+}
+
+/// Which part of which recording goes through the circuit, as typed.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct RecordingSetup {
+    /// Without a path it's the app's own example.
+    pub path: Option<String>,
+    /// Seconds.
+    pub start: String,
+    pub length: String,
+    /// The voltage of its loudest moment.
+    pub peak: String,
+}
+
+impl Default for RecordingSetup {
+    fn default() -> Self {
+        Self {
+            path: None,
+            start: "0".to_owned(),
+            length: "5".to_owned(),
+            peak: "300m".to_owned(),
+        }
+    }
 }
 
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
@@ -65,6 +92,8 @@ impl Default for Setup {
             pots: BTreeMap::new(),
             switches: BTreeMap::new(),
             picks: BTreeMap::new(),
+            sweep: None,
+            recording: RecordingSetup::default(),
         }
     }
 }
