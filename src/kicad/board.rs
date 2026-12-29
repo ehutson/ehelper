@@ -328,6 +328,9 @@ impl<'a> Builder<'a> {
             Prop::new("footprint", &footprint.lib_id),
             Prop::new("side", if footprint.back { "Back" } else { "Front" }),
         ];
+        if let Some(uuid) = &footprint.uuid {
+            props.push(Prop::new("uuid", uuid));
+        }
         props.extend(
             fields
                 .iter()

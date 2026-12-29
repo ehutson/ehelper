@@ -763,6 +763,96 @@ fn a_schematic_lists_the_parts_that_are_missing() {
     assert!(app.query_by_label("Shopping list (4)").is_some());
 }
 
+/// The smallest PDF with a line of text on its second page.
+fn pdf_with(text: &str) -> String {
+    let content = format!("BT /F1 12 Tf 72 700 Td ({text}) Tj ET");
+    let page = "/Type /Page /Parent 2 0 R /MediaBox [0 0 612 792]";
+    format!(
+        "%PDF-1.4\n1 0 obj<</Type/Catalog/Pages 2 0 R>>endobj\n\
+         2 0 obj<</Type/Pages/Count 2/Kids[3 0 R 4 0 R]>>endobj\n\
+         3 0 obj<<{page}>>endobj\n\
+         4 0 obj<<{page}/Contents 5 0 R/Resources<</Font<</F1 6 0 R>>>>>>endobj\n\
+         5 0 obj<</Length {}>>stream\n{content}\nendstream endobj\n\
+         6 0 obj<</Type/Font/Subtype/Type1/BaseFont/Helvetica>>endobj\n\
+         trailer<</Root 1 0 R>>\n%%EOF\n",
+        content.len()
+    )
+}
+
+fn wait_for_part(window: &mut Window, label: &str) {
+    let start = Instant::now();
+    while window.query_all_by_label_contains(label).next().is_none() {
+        assert!(start.elapsed() < Duration::from_secs(20), "no “{label}”");
+        thread::sleep(Duration::from_millis(10));
+        window.run_steps(1);
+    }
+}
+
+fn click_part(window: &mut Window, label: &str) {
+    wait_for_part(window, label);
+    window.get_by_label_contains(label).click();
+    window.run_steps(3);
+}
+
+#[test]
+fn finds_text_in_documents_and_opens_it_there() {
+    let (data, folder) = (tempfile::tempdir().unwrap(), tempfile::tempdir().unwrap());
+    copy_pedal(folder.path());
+    let write = |name: &str, text: &str| fs::write(folder.path().join(name), text).unwrap();
+    write("ideas.md", "# Ideas\n\nThe TL072 is quiet.\n");
+    write("prices.csv", "Part,Price\nTL072,0.80\n");
+    write("amp.pdf", &pdf_with("Use a TL072 here"));
+    let mut app = window(data.path());
+    add_project(&mut app, folder.path(), "Boost");
+    wait_for(&mut app, "ideas.md");
+
+    app.key_press_modifiers(egui::Modifiers::COMMAND, egui::Key::F);
+    app.run_steps(2);
+    app.event(egui::Event::Text("tl072".to_owned()));
+    app.run_steps(3);
+    wait_for(&mut app, "ideas.md (1)");
+    wait_for(&mut app, "pedal.kicad_sch (3)");
+
+    click_part(&mut app, "Page 2");
+    assert!(app.query_by_label("Open at page 2").is_some());
+
+    click_part(&mut app, "A2  ");
+    let cell = app.get_by_role_and_label(Role::TextInput, "A2");
+    assert_eq!(cell.value().as_deref(), Some("TL072"));
+
+    // The part is selected on the drawing, so its details are shown.
+    app.query_all_by_label_contains("U1 · TL072")
+        .next()
+        .unwrap()
+        .click();
+    app.run_steps(3);
+    wait_for(&mut app, "U1A");
+
+    // The next result down, without the mouse, and back up to the note.
+    click_part(&mut app, "Line 3");
+    let note = |app: &Window| app.query_by_role(Role::MultilineTextInput).is_some();
+    assert!(
+        note(&app),
+        "a note opens for editing, where the text is marked"
+    );
+    press(&mut app, egui::Key::ArrowDown);
+    assert!(!note(&app));
+    press(&mut app, egui::Key::ArrowUp);
+    assert!(note(&app));
+
+    // What is typed in the note can be found once it is saved.
+    app.get_by_role(Role::MultilineTextInput).focus();
+    app.run_steps(1);
+    app.get_by_role(Role::MultilineTextInput)
+        .type_text("Also TL072CP. ");
+    app.run_steps(8);
+    wait_for(&mut app, "ideas.md (2)");
+
+    click(&mut app, "Clear");
+    assert!(app.query_by_label("In documents").is_none());
+    assert!(note(&app));
+}
+
 #[test]
 fn parts_have_types_ratings_and_categories() {
     let data = tempfile::tempdir().unwrap();

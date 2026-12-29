@@ -20,6 +20,13 @@ pub struct TableEditor {
     typing_in: Option<(usize, usize)>,
     /// The cell to move to once it is drawn.
     go_to: Option<(usize, usize)>,
+    /// A search result, marked until the table changes.
+    found: Option<Found>,
+}
+
+struct Found {
+    cell: (usize, usize),
+    scroll: bool,
 }
 
 enum Change {
@@ -39,7 +46,20 @@ impl TableEditor {
             undo: Vec::new(),
             typing_in: None,
             go_to: None,
+            found: None,
         }
+    }
+
+    /// Marks a cell and brings it into view.
+    pub fn look_at(&mut self, row: usize, column: usize) {
+        self.found = Some(Found {
+            cell: (row, column),
+            scroll: true,
+        });
+    }
+
+    pub fn clear_highlight(&mut self) {
+        self.found = None;
     }
 
     /// Reads the file again if there are no edits to lose.
@@ -97,6 +117,7 @@ impl TableEditor {
             edited = true;
         }
         if edited {
+            self.found = None;
             self.document.file.text = self.table.to_text();
         }
         self.document.tick(ui, edited);
@@ -140,7 +161,9 @@ impl TableEditor {
                 .resizable(true)
                 .column(Column::exact(48.0))
                 .columns(Column::initial(140.0).at_least(50.0).clip(true), columns);
-            if let Some((row, _)) = self.go_to {
+            let found = self.found.as_ref().filter(|found| found.scroll);
+            let found = found.map(|found| found.cell);
+            if let Some((row, _)) = self.go_to.or(found) {
                 builder = builder.scroll_to_row(row, None);
             }
             builder
@@ -157,6 +180,7 @@ impl TableEditor {
                         for column in 0..columns {
                             row_ui.col(|ui| {
                                 let cell = (row, column);
+                                self.show_found(ui, cell);
                                 let mut text = self.table.cell(row, column).to_owned();
                                 let response = show_cell(ui, cell_id(grid, cell), cell, &mut text);
                                 if response.changed() {
@@ -178,6 +202,18 @@ impl TableEditor {
         }
         self.table.set_cell(row, column, text);
         true
+    }
+
+    /// Call before the cell itself is drawn, so that its text stays readable.
+    fn show_found(&mut self, ui: &egui::Ui, cell: (usize, usize)) {
+        let Some(found) = self.found.as_mut().filter(|found| found.cell == cell) else {
+            return;
+        };
+        let color = ui.visuals().selection.bg_fill;
+        ui.painter().rect_filled(ui.max_rect(), 0.0, color);
+        if std::mem::take(&mut found.scroll) {
+            ui.scroll_to_rect(ui.max_rect(), None);
+        }
     }
 
     /// Enter moves to the cell below, as in a spreadsheet.

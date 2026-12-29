@@ -11,6 +11,10 @@ use super::files::{self, FileKind, Listing, ProjectFile};
 use super::image_view::{ImageAction, ImageView, Zoom};
 use super::note_editor::{NoteEditor, NoteMode, Preview};
 use super::notes;
+use super::pdf;
+use super::search::excerpt::Excerpt;
+use super::search::ui::{self as search_ui, Chosen};
+use super::search::{Searcher, SectionKind, column_at};
 use super::store::{Calculation, Project, Store};
 use super::table_editor::TableEditor;
 use super::text_file::TextFile;
@@ -53,8 +57,14 @@ struct Workspace {
     calculations: Vec<Calculation>,
     listing: Option<Result<Listing, String>>,
     scan: Option<Receiver<Result<Listing, String>>>,
-    filter: String,
+    /// Finds files by name, and text in them.
+    find: String,
+    searcher: Searcher,
+    /// The search result that is open.
+    chosen: Option<Chosen>,
     open: OpenItem,
+    /// Whether the open file had edits that weren't saved yet.
+    was_edited: bool,
     simulations: Saved,
     /// Brings the open file into view in the list, after moving with the keyboard.
     reveal_open: bool,
@@ -66,6 +76,8 @@ enum OpenItem {
     Table(TableEditor),
     Image(ImageView),
     Kicad(Box<Viewer>),
+    /// The text around a search result in a file the app can't show.
+    Excerpt(Excerpt),
     File(ProjectFile),
 }
 
@@ -130,7 +142,9 @@ impl ProjectsPage {
             workspace.receive_scan();
             if self.dialog.is_none() {
                 workspace.handle_arrow_keys(ui.ctx(), &mut events);
+                workspace.handle_find_key(ui.ctx());
             }
+            workspace.update_search(ui.ctx());
             workspace.show(
                 ui,
                 &mut self.dialog,
@@ -214,8 +228,11 @@ impl ProjectsPage {
                     calculations,
                     listing: None,
                     scan: None,
-                    filter: String::new(),
+                    find: String::new(),
+                    searcher: Searcher::default(),
+                    chosen: None,
                     open: OpenItem::Calculations,
+                    was_edited: false,
                     reveal_open: false,
                 };
                 workspace.start_scan(ctx);
@@ -512,6 +529,7 @@ impl Workspace {
         {
             self.listing = Some(result);
             self.scan = None;
+            self.searcher.refresh();
         }
     }
 
@@ -528,6 +546,93 @@ impl Workspace {
             view.close(ctx);
         }
         self.open = item;
+        self.chosen = None;
+        self.was_edited = false;
+    }
+
+    fn update_search(&mut self, ctx: &egui::Context) {
+        // The text of the open file can be found as soon as it is saved.
+        let document = self.open.document();
+        let is_edited = document.is_some_and(|document| document.file.is_changed());
+        if self.was_edited && !is_edited {
+            self.searcher.refresh();
+        }
+        self.was_edited = is_edited;
+
+        let was_active = self.searcher.is_active();
+        let listing = self.listing.as_ref().and_then(|l| l.as_ref().ok());
+        let files = listing.map(|listing| listing.files.as_slice());
+        self.searcher.update(ctx, &self.find, files);
+        if was_active && !self.searcher.is_active() {
+            self.chosen = None;
+            match &mut self.open {
+                OpenItem::Note(editor) => editor.clear_highlight(),
+                OpenItem::Table(editor) => editor.clear_highlight(),
+                _ => {}
+            }
+        }
+    }
+
+    /// Opens a file at a search result.
+    fn open_found(&mut self, ctx: &egui::Context, chosen: Chosen, events: &mut Vec<Event>) {
+        // First, because the result can be in the file that is being edited.
+        if !self.flush() {
+            return;
+        }
+        let Some(search) = self.searcher.results() else {
+            return;
+        };
+        let Some((file, found)) = chosen.find(search) else {
+            return;
+        };
+        let (query, section) = (search.query.clone(), file.section(found));
+        let is_open = self.open.path() == Some(file.file.path.as_path());
+        // What is open already keeps its zoom and settings.
+        let mut item = if is_open && !matches!(self.open, OpenItem::Excerpt(_) | OpenItem::File(_))
+        {
+            None
+        } else {
+            let (item, problem) = OpenItem::for_file(
+                file.file.clone(),
+                ctx,
+                &self.project.folder,
+                &self.simulations,
+            );
+            if let Some(problem) = problem {
+                events.push(Event::Notice(Notice::Problem(problem)));
+            }
+            Some(item)
+        };
+        match (item.as_mut().unwrap_or(&mut self.open), &section.kind) {
+            (OpenItem::Note(editor), _) => editor.look_at(query, found.range.start),
+            (OpenItem::Table(editor), SectionKind::Row { row, cells }) => {
+                editor.look_at(*row, column_at(cells, &found.range));
+            }
+            (OpenItem::Kicad(viewer), SectionKind::Drawing(place)) => {
+                viewer.look_at(place.clone());
+            }
+            (item, _) => *item = OpenItem::Excerpt(Excerpt::new(query, file, found)),
+        }
+        if let Some(item) = item {
+            self.set_open(ctx, item);
+        }
+        self.chosen = Some(chosen);
+    }
+
+    /// Ctrl+F goes to the box for finding files and text.
+    fn handle_find_key(&self, ctx: &egui::Context) {
+        if ctx.input_mut(|i| i.consume_key(egui::Modifiers::COMMAND, egui::Key::F)) {
+            let id = find_box();
+            ctx.memory_mut(|memory| memory.request_focus(id));
+            // What is typed next replaces the last search.
+            let mut state = egui::text_edit::TextEditState::load(ctx, id).unwrap_or_default();
+            let all = egui::text::CCursorRange::two(
+                egui::text::CCursor::new(0),
+                egui::text::CCursor::new(self.find.chars().count()),
+            );
+            state.cursor.set_char_range(Some(all));
+            state.store(ctx, id);
+        }
     }
 
     fn open_file(&mut self, ctx: &egui::Context, file: ProjectFile, events: &mut Vec<Event>) {
@@ -570,6 +675,7 @@ impl Workspace {
     }
 
     /// Opens the next or previous listed file, only of one `kind` if given.
+    /// After the files come the places where the text was found.
     fn step(
         &mut self,
         ctx: &egui::Context,
@@ -582,26 +688,43 @@ impl Workspace {
             .into_iter()
             .filter(|file| kind.is_none_or(|kind| file.kind == kind))
             .collect();
-        let open = self.open.path();
-        let current = files.iter().position(|file| Some(&*file.path) == open);
-        let target = match (step, current) {
-            (Step::Next, Some(index)) => files.get(index + 1),
-            (Step::Previous, Some(index)) => index.checked_sub(1).and_then(|i| files.get(i)),
-            // Nothing in the list is open yet, so start at the top.
-            (_, None) => files.first(),
+        let found: Vec<Chosen> = match self.searcher.results() {
+            Some(search) if kind.is_none() => search_ui::all(search).collect(),
+            _ => vec![],
         };
-        if let Some(file) = target.map(|file| (*file).clone()) {
+        let open = self.open.path();
+        let current = match &self.chosen {
+            Some(chosen) => found
+                .iter()
+                .position(|other| other == chosen)
+                .map(|index| files.len() + index),
+            None => files.iter().position(|file| Some(&*file.path) == open),
+        };
+        let target = match (step, current) {
+            (Step::Next, Some(index)) => Some(index + 1),
+            (Step::Previous, Some(index)) => index.checked_sub(1),
+            // Nothing in the list is open yet, so start at the top.
+            (_, None) => Some(0),
+        };
+        let Some(target) = target else {
+            return;
+        };
+        if let Some(file) = files.get(target).map(|file| (*file).clone()) {
             self.open_file(ctx, file, events);
-            self.reveal_open = true;
+        } else if let Some(chosen) = found.get(target - files.len()) {
+            self.open_found(ctx, chosen.clone(), events);
+        } else {
+            return;
         }
+        self.reveal_open = true;
     }
 
-    /// The files that match the search, in the order they are shown.
+    /// The files with a name that matches the search, in the order they are shown.
     fn listed_files(&self) -> Vec<&ProjectFile> {
         let Some(Ok(listing)) = &self.listing else {
             return Vec::new();
         };
-        let filter = self.filter.to_lowercase();
+        let filter = self.find.trim().to_lowercase();
         listing
             .files
             .iter()
@@ -656,6 +779,11 @@ impl Workspace {
             OpenItem::Kicad(viewer) => {
                 if viewer.show(ui, &name, stock) {
                     open_externally(viewer.root(), events);
+                }
+            }
+            OpenItem::Excerpt(excerpt) => {
+                if let Some(open) = excerpt.show(ui) {
+                    open_page_externally(&excerpt.file.path, open.page, events);
                 }
             }
             OpenItem::File(file) => {
@@ -724,11 +852,21 @@ impl Workspace {
             }
             Some(Ok(listing)) => listing,
         };
-        ui.add(
-            egui::TextEdit::singleline(&mut self.filter)
-                .hint_text("Find a file")
-                .desired_width(f32::INFINITY),
-        );
+        ui.horizontal(|ui| {
+            let can_clear = !self.find.is_empty();
+            let room = if can_clear { 70.0 } else { 0.0 };
+            let edit = ui.add(
+                egui::TextEdit::singleline(&mut self.find)
+                    .id(find_box())
+                    .hint_text("Find files and text")
+                    .desired_width(ui.available_width() - room),
+            );
+            let clear = can_clear && ui.button("Clear").clicked();
+            let escape = edit.lost_focus() && ui.input(|i| i.key_pressed(egui::Key::Escape));
+            if clear || escape {
+                self.find.clear();
+            }
+        });
         if listing.truncated {
             ui.weak("This folder is very large or deep, so some files aren't shown.");
         }
@@ -739,8 +877,11 @@ impl Workspace {
         let no_files = listing.files.is_empty();
         let shown = self.listed_files();
         let open_path = self.open.path();
-        let is_open = |file: &ProjectFile| open_path == Some(file.path.as_path());
+        let is_open =
+            |file: &ProjectFile| self.chosen.is_none() && open_path == Some(file.path.as_path());
+        let results = self.searcher.results();
         let mut clicked = None;
+        let mut clicked_text = None;
         egui::ScrollArea::vertical()
             .auto_shrink(false)
             .show(ui, |ui| {
@@ -748,7 +889,7 @@ impl Workspace {
                     ui.weak(if no_files {
                         "No files yet"
                     } else {
-                        "No file matches"
+                        "No file has this name"
                     });
                 }
                 for group in shown.chunk_by(|a, b| a.kind == b.kind) {
@@ -778,10 +919,17 @@ impl Workspace {
                         }
                     });
                 }
+                if let Some(search) = results {
+                    ui.separator();
+                    let chosen = self.chosen.as_ref();
+                    clicked_text = search_ui::show(ui, search, chosen, self.reveal_open);
+                }
             });
         self.reveal_open = false;
         if let Some(file) = clicked {
             self.open_file(ui.ctx(), file, events);
+        } else if let Some(chosen) = clicked_text {
+            self.open_found(ui.ctx(), chosen, events);
         }
     }
 }
@@ -821,7 +969,11 @@ impl OpenItem {
         match self {
             Self::Note(editor) => Some(&mut editor.document),
             Self::Table(editor) => Some(&mut editor.document),
-            Self::Calculations | Self::Image(_) | Self::Kicad(_) | Self::File(_) => None,
+            Self::Calculations
+            | Self::Image(_)
+            | Self::Kicad(_)
+            | Self::Excerpt(_)
+            | Self::File(_) => None,
         }
     }
 
@@ -832,6 +984,7 @@ impl OpenItem {
             Self::Table(editor) => Some(editor.document.file.path()),
             Self::Image(view) => Some(view.path()),
             Self::Kicad(viewer) => Some(viewer.path()),
+            Self::Excerpt(excerpt) => Some(&excerpt.file.path),
             Self::File(file) => Some(&file.path),
         }
     }
@@ -934,6 +1087,31 @@ fn expand_home(path: &str) -> PathBuf {
         ("~", _, Some(home)) => home,
         (_, Some(rest), Some(home)) => home.join(rest),
         _ => PathBuf::from(path),
+    }
+}
+
+/// The box for finding files and text, so that a key can go to it.
+fn find_box() -> egui::Id {
+    egui::Id::unique("project-find")
+}
+
+fn open_page_externally(path: &Path, page: Option<usize>, events: &mut Vec<Event>) {
+    let opened = page.map(|page| pdf::open_at(path, page, &ThisComputer));
+    match opened {
+        Some(Ok(true)) => {}
+        Some(Ok(false)) => {
+            open_externally(path, events);
+            if let Some(page) = page {
+                events.push(Event::Notice(Notice::Done(format!(
+                    "Your PDF app can't be sent to a page. The text is on page {page}."
+                ))));
+            }
+        }
+        Some(Err(error)) => {
+            let problem = format!("Can't open {}: {error}", path.display());
+            events.push(Event::Notice(Notice::Problem(problem)));
+        }
+        None => open_externally(path, events),
     }
 }
 

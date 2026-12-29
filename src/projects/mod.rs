@@ -8,6 +8,8 @@ mod image_view;
 mod note_editor;
 mod note_images;
 mod notes;
+mod pdf;
+mod search;
 mod store;
 mod table;
 mod table_editor;

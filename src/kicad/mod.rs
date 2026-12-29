@@ -7,6 +7,7 @@ pub mod launch;
 mod mesh;
 mod picture;
 mod schematic;
+pub mod texts;
 pub mod ui;
 
 use std::fs;
