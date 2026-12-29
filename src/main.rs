@@ -1,11 +1,14 @@
 use std::error::Error;
 use std::path::{Path, PathBuf};
+use std::sync::Arc;
 use std::{env, fs};
 
 use eframe::egui;
 use ehelper::app::App;
 use ehelper::db;
 use ehelper::projects::Store;
+use ehelper::updates::system::ThisComputer;
+use ehelper::updates::ui::UpdatesPage;
 
 /// Matches the name of the `.desktop` file, so the desktop shows the right icon.
 const APP_ID: &str = "ehelper";
@@ -40,7 +43,15 @@ fn run(database: &Path, multisampling: u16) -> eframe::Result {
         Box::new(move |cc| {
             let connection = db::open(&database)
                 .map_err(|e| format!("Can't open {}: {e}", database.display()))?;
-            Ok(Box::new(App::new(Store::new(connection), &cc.egui_ctx)?))
+            let updates = UpdatesPage::new(
+                Arc::new(ThisComputer),
+                &database.with_file_name("updates.json"),
+            );
+            Ok(Box::new(App::new(
+                Store::new(connection),
+                updates,
+                &cc.egui_ctx,
+            )?))
         }),
     )
 }

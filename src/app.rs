@@ -8,6 +8,7 @@ use crate::notice::Notice;
 use crate::parts::ui::PartsPage;
 use crate::projects::ui::{Event, ProjectsPage};
 use crate::projects::{Draft, Store, StoreError};
+use crate::updates::ui::UpdatesPage;
 
 #[derive(Clone, Copy, PartialEq, Eq)]
 enum Page {
@@ -15,6 +16,7 @@ enum Page {
     Calculators,
     Parts,
     Identify,
+    Updates,
 }
 
 pub struct App {
@@ -24,11 +26,16 @@ pub struct App {
     calculators: CalculatorsPage,
     parts: PartsPage,
     identify: IdentifyPage,
+    updates: UpdatesPage,
     notice: Option<Notice>,
 }
 
 impl App {
-    pub fn new(store: Store, ctx: &egui::Context) -> Result<Self, StoreError> {
+    pub fn new(
+        store: Store,
+        updates: UpdatesPage,
+        ctx: &egui::Context,
+    ) -> Result<Self, StoreError> {
         egui_extras::install_image_loaders(ctx);
         ctx.all_styles_mut(|style| {
             for font in style.text_styles.values_mut() {
@@ -47,11 +54,14 @@ impl App {
             calculators: CalculatorsPage::default(),
             parts: PartsPage::default(),
             identify: IdentifyPage::default(),
+            updates,
             notice: None,
         })
     }
 
     pub fn show(&mut self, ui: &mut egui::Ui) {
+        self.updates.update(ui.ctx());
+        let updates = self.updates.title();
         egui::Panel::top("pages").show(ui, |ui| {
             ui.add_space(4.0);
             ui.horizontal(|ui| {
@@ -60,6 +70,7 @@ impl App {
                     (Page::Calculators, "Calculators"),
                     (Page::Parts, "Look up parts"),
                     (Page::Identify, "Identify parts"),
+                    (Page::Updates, &updates),
                 ] {
                     if ui.selectable_label(self.page == page, name).clicked() {
                         // The file's own page shows any problem, so stay on it.
@@ -92,6 +103,7 @@ impl App {
             }
             Page::Parts => self.parts.show(ui),
             Page::Identify => self.identify.show(ui),
+            Page::Updates => self.updates.show(ui),
         }
     }
 

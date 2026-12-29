@@ -1,6 +1,6 @@
 [package]
 name = "ehelper"
-version = "0.6.0"
+version = "0.7.0"
 edition = "2024"
 rust-version = "1.95"
 description = "Desktop workbench for electronics projects and audio calculators"
@@ -32,6 +32,7 @@ thiserror = "2"
 toml = "1"
 rodio = { version = "0.23", default-features = false, features = ["playback", "wav", "flac", "mp3", "mp4", "vorbis", "symphonia-aiff"] }
 hound = "3.5.1"
+ureq = { version = "3", default-features = false, features = ["platform-verifier", "rustls"] }
 
 [dev-dependencies]
 egui_kittest = "0.38"
@@ -45,7 +46,7 @@ maintainer = "ehutson"
 section = "electronics"
 # The window, font and file-opening libraries are loaded at run time, so they can't be detected.
 depends = "$auto, libegl1, libfontconfig1, libgl1, libwayland-client0, libwayland-cursor0, libwayland-egl1, libx11-6, libx11-xcb1, libxcursor1, libxi6, libxkbcommon0, libxkbcommon-x11-0, xdg-utils"
-recommends = "ngspice, xdg-desktop-portal"
+recommends = "ngspice, pkexec | policykit-1, software-properties-common, xdg-desktop-portal"
 extended-description = "Organizes electronics projects and calculates and identifies parts, with a focus on guitar pedals and solid-state audio."
 assets = [
     ["target/release/ehelper", "usr/bin/", "755"],

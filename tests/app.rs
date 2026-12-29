@@ -1,7 +1,8 @@
 //! Drives the whole window the way a user would, without a display.
 
 use std::fs;
-use std::path::Path;
+use std::path::{Path, PathBuf};
+use std::sync::Arc;
 use std::thread;
 use std::time::{Duration, Instant};
 
@@ -13,6 +14,37 @@ use egui_kittest::{
 use ehelper::app::App;
 use ehelper::db;
 use ehelper::projects::Store;
+use ehelper::updates::system::System;
+use ehelper::updates::ui::UpdatesPage;
+
+/// A computer with an old KiCad, so that the tests don't depend on this one.
+struct OldKicad;
+
+impl System for OldKicad {
+    fn run(&self, program: &str, arguments: &[&str]) -> Option<String> {
+        let policy = "  Installed: 9.0.7-0~ubuntu24.04.1\n  Candidate: 9.0.7-0~ubuntu24.04.1\n";
+        (program == "apt-cache" && arguments == ["policy", "kicad"]).then(|| policy.to_owned())
+    }
+
+    fn find(&self, _program: &str) -> Option<PathBuf> {
+        None
+    }
+
+    fn download(&self, url: &str) -> Result<String, String> {
+        let text = if url.contains("gitlab.com") {
+            r#"[{"name":"10.0.9"}]"#
+        } else if url.contains("launchpad.net") {
+            r#"{"entries":[{"binary_package_version":"10.0.9-0~ubuntu24.04.1"}]}"#
+        } else {
+            return Err("no answer".to_owned());
+        };
+        Ok(text.to_owned())
+    }
+
+    fn ubuntu(&self) -> Option<String> {
+        Some("noble".to_owned())
+    }
+}
 
 type Window = Harness<'static, Option<App>>;
 
@@ -24,7 +56,9 @@ fn window(data: &Path) -> Window {
             move |ui, app: &mut Option<App>| {
                 app.get_or_insert_with(|| {
                     let store = Store::new(db::open(&database).unwrap());
-                    App::new(store, ui.ctx()).unwrap()
+                    let answers = database.with_file_name("updates.json");
+                    let updates = UpdatesPage::new(Arc::new(OldKicad), &answers);
+                    App::new(store, updates, ui.ctx()).unwrap()
                 })
                 .show(ui);
             },
@@ -445,4 +479,21 @@ fn csv_edits_are_saved_and_can_be_undone() {
     click(&mut app, "Calculators");
     let original = "Ref,Value\nR1,4k7\nR2,10k\n";
     assert_eq!(fs::read_to_string(&path).unwrap(), original);
+}
+
+#[test]
+fn offers_a_newer_kicad() {
+    let data = tempfile::tempdir().unwrap();
+    let mut app = window(data.path());
+    wait_for(&mut app, "Updates (1)");
+    click(&mut app, "Updates (1)");
+    wait_for(&mut app, "Update to KiCad 10.0.9");
+    wait_for(&mut app, "sourceforge.net can't be reached (no answer)");
+    click(&mut app, "What this runs");
+    wait_for(&mut app, "Copy");
+    app.get_by_label_contains("sudo add-apt-repository -y -n ppa:kicad/kicad-10.0-releases");
+
+    // The answers are there at the next start, without asking again.
+    let saved = fs::read_to_string(data.path().join("updates.json")).unwrap();
+    assert!(saved.contains("\"package\""), "{saved}");
 }
