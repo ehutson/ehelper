@@ -665,6 +665,73 @@ fn a_note_shows_its_diagrams_and_the_text_of_a_broken_one() {
 }
 
 #[test]
+fn a_note_shows_the_images_in_its_folders() {
+    let (data, folder) = (tempfile::tempdir().unwrap(), tempfile::tempdir().unwrap());
+    let save = |name: &str, width, height| {
+        let picture = image::RgbaImage::from_pixel(width, height, image::Rgba([200, 60, 20, 255]));
+        picture.save(folder.path().join(name)).unwrap();
+    };
+    for name in ["notes", "photos", "other"] {
+        fs::create_dir(folder.path().join(name)).unwrap();
+    }
+    save("notes/near.png", 101, 50);
+    save("photos/my board.png", 102, 50);
+    save("notes/still.webp", 103, 50);
+    save("other/near.png", 105, 50);
+    let svg = r#"<svg xmlns="http://www.w3.org/2000/svg" width="104" height="50"/>"#;
+    fs::write(folder.path().join("photos/plan.svg"), svg).unwrap();
+    let links = [
+        "near.png",
+        "../photos/my%20board.png",
+        "still.webp",
+        "/photos/plan.svg",
+        "later.png",
+    ];
+    let text = links.map(|link| format!("![]({link})\n\n")).concat();
+    fs::write(folder.path().join("notes/bias.md"), text).unwrap();
+    fs::write(folder.path().join("other/near.md"), "![](near.png)").unwrap();
+
+    let mut app = window(data.path());
+    // The tests have no font with the warning sign that stands in for a missing picture.
+    app.ctx
+        .set_missing_glyph_policy(egui::MissingGlyphPolicy::Tofu);
+    add_project(&mut app, folder.path(), "Fuzz");
+    wait_for(&mut app, "notes/bias.md");
+    click(&mut app, "notes/bias.md");
+    click(&mut app, "Preview");
+    // Whatever can't be shown is a small warning sign instead.
+    wait_for_images(&mut app, &[101, 102, 103, 104]);
+
+    // A picture that is added later appears without opening the note again.
+    save("notes/later.png", 106, 50);
+    wait_for_images(&mut app, &[101, 102, 103, 104, 106]);
+
+    // The same link in another folder is another picture.
+    click(&mut app, "other/near.md");
+    wait_for_images(&mut app, &[105]);
+}
+
+/// Waits until the pictures more than 100 points wide have just these widths.
+fn wait_for_images(window: &mut Window, expected: &[i32]) {
+    let deadline = Instant::now() + Duration::from_secs(10);
+    loop {
+        window.run_steps(2);
+        let images = window.query_all_by_role(Role::Image);
+        let mut widths: Vec<i32> = images.map(|i| i.rect().width().round() as i32).collect();
+        widths.retain(|width| *width > 100);
+        widths.sort_unstable();
+        if widths == expected {
+            return;
+        }
+        assert!(
+            Instant::now() < deadline,
+            "{widths:?} instead of {expected:?}"
+        );
+        thread::sleep(Duration::from_millis(10));
+    }
+}
+
+#[test]
 fn a_schematic_lists_the_parts_that_are_missing() {
     let (data, folder) = (tempfile::tempdir().unwrap(), tempfile::tempdir().unwrap());
     copy_pedal(folder.path());
