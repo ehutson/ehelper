@@ -5,7 +5,7 @@ use std::rc::Rc;
 use rusqlite::{Connection, params};
 
 use super::{Entry, Level, Specs, category};
-use crate::parts::Part;
+use crate::parts::{self, Part};
 
 #[derive(Debug, Clone, PartialEq)]
 pub struct Item {
@@ -79,6 +79,22 @@ impl Stock {
         })
     }
 
+    /// Reads each part again, after a change to the part lookup.
+    pub fn refresh(&mut self) {
+        let listed = self.items.iter_mut().map(|item| &mut item.entry);
+        let undone = self.undo.iter_mut().flat_map(|change| &mut change.before);
+        for entry in listed.chain(undone.map(|(entry, _)| entry)) {
+            let category = entry.is_moved.then_some(entry.group);
+            if let Some(read) = Entry::stored(&entry.name, category) {
+                *entry = Entry {
+                    name: std::mem::take(&mut entry.name),
+                    ..read
+                };
+            }
+        }
+        sort(&mut self.items);
+    }
+
     pub fn items(&self) -> &[Item] {
         &self.items
     }
@@ -94,9 +110,10 @@ impl Stock {
     /// The built-in categories, and those that the user came up with.
     pub fn categories(&self) -> Vec<&'static str> {
         let mut all = category::ALL.to_vec();
-        for item in self.items.iter().filter(|item| item.entry.is_moved) {
-            if !all.contains(&item.entry.group) {
-                all.push(item.entry.group);
+        let moved = self.items.iter().filter(|item| item.entry.is_moved);
+        for group in moved.map(|item| item.entry.group).chain(parts::groups()) {
+            if !all.contains(&group) {
+                all.push(group);
             }
         }
         all
@@ -463,5 +480,29 @@ mod tests {
         assert!(stock.items().is_empty());
         assert_eq!(stock.last_change(), None);
         assert!(stock.take_problem().is_some());
+    }
+
+    #[test]
+    fn follows_changes_to_the_part_lookup() {
+        let connection = Rc::new(crate::db::open_in_memory().unwrap());
+        let mut lookup = crate::parts::Changes::new(connection.clone()).unwrap();
+        let mut stock = Stock::new(connection).unwrap();
+        add(&mut stock, "tl072cp low");
+        let built_in = stock.items()[0].entry.part.unwrap();
+        let mut moved = built_in.clone();
+        moved.group = "Favorites".to_owned();
+        let moved = lookup.save(Some(built_in), &moved).unwrap();
+        stock.refresh();
+        assert_eq!(stock.items()[0].entry.group, "Favorites");
+        assert_eq!(stock.versions(moved).len(), 1);
+        assert_eq!(list(&stock), [("TL072CP", Level::Low)]);
+        assert!(stock.categories().contains(&"Favorites"));
+
+        // A category chosen for this part alone counts more.
+        let entry = stock.items()[0].entry.clone();
+        stock.replace(&[(entry.clone(), entry.moved_to("Chips"))]);
+        lookup.undo().unwrap();
+        stock.refresh();
+        assert_eq!(stock.items()[0].entry.group, "Chips");
     }
 }

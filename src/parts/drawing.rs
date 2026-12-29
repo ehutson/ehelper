@@ -11,6 +11,8 @@ const BODY: Color32 = Color32::from_rgb(52, 54, 60);
 const METAL: Color32 = Color32::from_rgb(168, 172, 180);
 const PRINT: Color32 = Color32::from_rgb(225, 225, 225);
 const FONT_SIZE: f32 = 14.0;
+/// Between the pins of a package that is listed instead of drawn.
+const LINE: f32 = 22.0;
 
 pub fn draw(ui: &mut egui::Ui, pinout: &Pinout) {
     let size = match pinout.package {
@@ -25,6 +27,7 @@ pub fn draw(ui: &mut egui::Ui, pinout: &Pinout) {
             vec2(360.0, 24.0 + 26.0 * (pinout.pins.len() / 2) as f32)
         }
         Package::AxialDiode => vec2(340.0, 70.0),
+        Package::Other => vec2(360.0, 4.0 + LINE * pinout.pins.len() as f32),
     };
     let (area, response) = ui.allocate_exact_size(size, Sense::hover());
     // The drawing is only paint, so this is what a screen reader has to go on.
@@ -47,6 +50,7 @@ pub fn draw(ui: &mut egui::Ui, pinout: &Pinout) {
         Package::Sot23 => sketch.sot23(),
         Package::Dip8 | Package::Dip14 | Package::Dip16 => sketch.dip(),
         Package::AxialDiode => sketch.axial_diode(),
+        Package::Other => sketch.list(),
     }
 }
 
@@ -71,6 +75,14 @@ impl Sketch<'_> {
     fn write(&self, at: Pos2, align: Align2, text: impl ToString, color: Color32) {
         self.painter
             .text(at, align, text, FontId::proportional(FONT_SIZE), color);
+    }
+
+    fn list(&self) {
+        for (index, name) in self.pins.iter().enumerate() {
+            let at = self.area.left_top() + vec2(28.0, LINE * (index as f32 + 0.5));
+            self.write(at, Align2::RIGHT_CENTER, index + 1, self.weak);
+            self.write(at + vec2(14.0, 0.0), Align2::LEFT_CENTER, name, self.text);
+        }
     }
 
     fn lead(&self, from: Pos2, to: Pos2) {
