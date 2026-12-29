@@ -5,7 +5,7 @@ use eframe::egui::{self, Align2, Color32, FontId, RichText, Sense, Stroke, Strok
 use super::resistor_bands::{self, Color, Role};
 use super::{capacitor, smd};
 use crate::calculators::Series;
-use crate::inventory::ui::show_level;
+use crate::inventory::ui::show_value_levels;
 use crate::inventory::{Entry, Stock};
 use crate::units::{self, FARAD, OHM, VOLT};
 
@@ -265,7 +265,7 @@ impl IdentifyPage {
 /// Whether a value is in your parts.
 fn show_value(ui: &mut egui::Ui, stock: &mut Stock, value: f64, unit: &str) {
     if let Some(entry) = Entry::read(&units::format(value, unit)) {
-        show_level(ui, stock, &entry);
+        show_value_levels(ui, stock, &entry);
     }
 }
 

@@ -44,6 +44,10 @@ const MIGRATIONS: &[&str] = &[
         level TEXT NOT NULL
     ) STRICT;
 ",
+    "
+    -- Only where the user chose one.
+    ALTER TABLE stock ADD COLUMN category TEXT;
+",
 ];
 
 pub fn open(path: &Path) -> rusqlite::Result<Connection> {
