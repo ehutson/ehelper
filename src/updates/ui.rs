@@ -207,10 +207,12 @@ impl UpdatesPage {
         }
         ui.add_space(4.0);
 
+        let mut needs_restart = false;
         if tool == Tool::Ehelper
             && let Some(copy) = installed.copies.first()
             && copy.version > own::running()
         {
+            needs_restart = true;
             ui.horizontal(|ui| {
                 ui.label(format!(
                     "{} is ready. You are still using {}.",
@@ -225,7 +227,7 @@ impl UpdatesPage {
         }
 
         let offer = self.checker.offer(tool);
-        if let Some(advice) = advice(tool, installed, latest, offer.as_ref()) {
+        if !needs_restart && let Some(advice) = advice(tool, installed, latest, offer.as_ref()) {
             ui.label(advice);
         }
         let is_this = |i: &&Installation| i.offer.tool == tool;

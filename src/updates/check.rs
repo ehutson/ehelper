@@ -43,7 +43,7 @@ impl Default for Saved {
 }
 
 enum Answer {
-    Installed([Installed; 3]),
+    Installed(Box<[Installed; 3]>),
     Ehelper(Result<Option<Package>, String>),
     Kicad(Result<KicadRelease, String>),
     Ngspice(Result<Version, String>),
@@ -97,9 +97,8 @@ impl Checker {
                 let _ = sender.send(answer);
                 wake();
             };
-            send(Answer::Installed(
-                Tool::ALL.map(|tool| Installed::find(tool, &*system)),
-            ));
+            let installed = Tool::ALL.map(|tool| Installed::find(tool, &*system));
+            send(Answer::Installed(Box::new(installed)));
             if online {
                 send(Answer::Ehelper(own::newest(&*system)));
                 send(Answer::Kicad(online::kicad(&*system)));
@@ -123,7 +122,7 @@ impl Checker {
     pub fn receive(&mut self) {
         while let Some(running) = &self.running {
             match running.try_recv() {
-                Ok(Answer::Installed(installed)) => self.installed = Some(installed),
+                Ok(Answer::Installed(installed)) => self.installed = Some(*installed),
                 Ok(Answer::Ehelper(Ok(package))) => self.saved.ehelper = package,
                 Ok(Answer::Kicad(Ok(release))) => self.saved.kicad = Some(release),
                 Ok(Answer::Ngspice(Ok(version))) => self.saved.ngspice = Some(version),
