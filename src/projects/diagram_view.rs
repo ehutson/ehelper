@@ -51,7 +51,7 @@ impl Diagrams {
             Err(error) => Err(error.clone()),
         };
         if let Err(error) = shown {
-            show_text(ui, text, &error);
+            ui.vertical(|ui| show_text(ui, text, &error));
         }
     }
 

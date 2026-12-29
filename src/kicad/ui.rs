@@ -111,6 +111,13 @@ impl Viewer {
         &self.path
     }
 
+    /// The file to open in KiCad. That is the main schematic, also for the other sheets,
+    /// which KiCad would take for schematics of their own.
+    pub fn root(&self) -> &Path {
+        let loaded = self.loaded.as_ref();
+        loaded.map_or(&self.path, |loaded| loaded.drawing.root())
+    }
+
     fn load(&mut self, ctx: &egui::Context) {
         let (sender, receiver) = mpsc::channel();
         let (path, folder, ctx) = (self.path.clone(), self.folder.clone(), ctx.clone());

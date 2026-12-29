@@ -584,6 +584,17 @@ fn a_note_shows_its_diagrams_and_the_text_of_a_broken_one() {
     let problem = "Can't draw this diagram";
     assert!(app.query_by_label_contains(problem).is_some());
     assert!(app.query_by_label("End").is_some());
+
+    // The drawing follows the text.
+    click(&mut app, "Both");
+    app.get_by_role(Role::MultilineTextInput).focus();
+    app.run_steps(1);
+    app.key_press_modifiers(egui::Modifiers::COMMAND, egui::Key::A);
+    app.run_steps(1);
+    app.get_by_role(Role::MultilineTextInput).type_text(good);
+    app.run_steps(3);
+    assert_eq!(app.query_all_by_label("Diagram").count(), 1);
+    assert!(app.query_by_label_contains(problem).is_none());
 }
 
 #[test]

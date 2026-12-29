@@ -15,10 +15,11 @@ use super::store::{Calculation, Project, Store};
 use super::table_editor::TableEditor;
 use super::text_file::TextFile;
 use crate::inventory::Stock;
-use crate::kicad;
 use crate::kicad::ui::Viewer;
+use crate::kicad::{self, launch};
 use crate::notice::Notice;
 use crate::simulation::saved::Saved;
+use crate::updates::system::ThisComputer;
 
 /// Which file to go to from the open one.
 #[derive(Clone, Copy)]
@@ -651,7 +652,7 @@ impl Workspace {
             OpenItem::Image(view) => image_action = view.show(ui, &name, image_zoom),
             OpenItem::Kicad(viewer) => {
                 if viewer.show(ui, &name, stock) {
-                    open_externally(viewer.path(), events);
+                    open_externally(viewer.root(), events);
                 }
             }
             OpenItem::File(file) => {
@@ -934,10 +935,12 @@ fn expand_home(path: &str) -> PathBuf {
 }
 
 fn open_externally(path: &Path, events: &mut Vec<Event>) {
-    if let Err(error) = open::that_detached(path) {
-        events.push(Event::Notice(Notice::Problem(format!(
-            "Can't open {}: {error}",
-            path.display()
-        ))));
+    let opened = match launch::program_for(path) {
+        Some(program) => launch::open(program, path, &ThisComputer),
+        None => open::that_detached(path)
+            .map_err(|error| format!("Can't open {}: {error}", path.display())),
+    };
+    if let Err(problem) = opened {
+        events.push(Event::Notice(Notice::Problem(problem)));
     }
 }
