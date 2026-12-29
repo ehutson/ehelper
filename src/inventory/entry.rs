@@ -1,15 +1,17 @@
 //! Reading parts the way people type them: `4k7, 100n film low, tl072`.
 
+use std::cmp::Ordering;
+
 use crate::calculators::Series;
 use crate::parts::{self, Part};
 use crate::units::{self, FARAD, OHM};
 
 const HENRY: &str = "H";
-const RESISTORS: &str = "Resistors";
-const POTS: &str = "Pots and trimmers";
-const CAPACITORS: &str = "Capacitors";
-const INDUCTORS: &str = "Inductors";
-const OTHER: &str = "Other parts";
+pub(super) const RESISTORS: &str = "Resistors";
+pub(super) const POTS: &str = "Pots and trimmers";
+pub(super) const CAPACITORS: &str = "Capacitors";
+pub(super) const INDUCTORS: &str = "Inductors";
+pub(super) const OTHER: &str = "Other parts";
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Level {
@@ -117,6 +119,17 @@ impl Entry {
         })
     }
 
+    /// A part that goes by its name, even if that looks like a value.
+    pub fn named(name: &str) -> Self {
+        let read = Self::read(name).filter(|entry| entry.value.is_none());
+        read.unwrap_or_else(|| Self {
+            name: name.to_owned(),
+            group: OTHER,
+            value: None,
+            part: None,
+        })
+    }
+
     /// Whether it should stay in sight while `query` is being typed.
     pub fn matches(&self, query: &str) -> bool {
         if let Some(wanted) = Self::read(query)
@@ -136,8 +149,15 @@ impl Entry {
         })
     }
 
+    pub fn compare(&self, other: &Self) -> Ordering {
+        let (a, b) = (self.order(), other.order());
+        a.0.cmp(&b.0)
+            .then(a.1.total_cmp(&b.1))
+            .then_with(|| a.2.cmp(&b.2))
+    }
+
     /// Lists resistors first, and values from small to large.
-    pub fn order(&self) -> (usize, f64, String) {
+    fn order(&self) -> (usize, f64, String) {
         let group = [RESISTORS, POTS, CAPACITORS, INDUCTORS]
             .iter()
             .position(|group| *group == self.group)

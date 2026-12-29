@@ -6,7 +6,7 @@ use std::sync::mpsc::{self, Receiver, TryRecvError};
 use std::thread;
 
 use eda_view::vector::{
-    BBox, GroupId, Layer, LayerKind, NetId, Point, Prim, Role, Scene, Side, schematic,
+    BBox, GroupId, GroupKind, Layer, LayerKind, NetId, Point, Prim, Role, Scene, Side, schematic,
 };
 use eframe::egui::{self, Color32, RichText};
 
@@ -14,6 +14,8 @@ use super::canvas::{Canvas, Contents, Fit, Meshes};
 use super::details::{self, Index, Selection, Target};
 use super::picture::{self, Picture};
 use super::{Drawing, Kind, page_of, prop};
+use crate::inventory::needs::Needs;
+use crate::inventory::{Stock, needs_ui};
 use crate::simulation::circuit::Circuit;
 use crate::simulation::saved::Saved;
 use crate::simulation::ui::Simulator;
@@ -40,6 +42,8 @@ pub struct Viewer {
     /// Made when the user first simulates this schematic.
     simulator: Option<Simulator>,
     is_simulating: bool,
+    /// Compares the parts with the inventory. Never together with the simulation.
+    is_comparing: bool,
     /// Shows the details while simulating.
     show_details: bool,
 }
@@ -52,6 +56,7 @@ struct Loaded {
     pictures: Vec<Picture>,
     /// For each page, a place on every net to write its voltage.
     net_places: Vec<(String, NetId, Point)>,
+    needs: Needs,
 }
 
 impl Loaded {
@@ -68,6 +73,7 @@ impl Loaded {
         }
         Ok(Self {
             net_places: net_places(&drawing.scene),
+            needs: Needs::of(&Circuit::from_scene(&drawing.scene)),
             index: Index::new(&drawing.scene),
             meshes: Meshes::new(&drawing.scene),
             pictures,
@@ -94,6 +100,7 @@ impl Viewer {
             simulations,
             simulator: None,
             is_simulating: false,
+            is_comparing: false,
             show_details: false,
         };
         viewer.load(ctx);
@@ -174,7 +181,7 @@ impl Viewer {
 
     /// `name` is the path inside the project. Returns whether the user wants
     /// the file in its own app.
-    pub fn show(&mut self, ui: &mut egui::Ui, name: &str) -> bool {
+    pub fn show(&mut self, ui: &mut egui::Ui, name: &str, stock: &mut Stock) -> bool {
         self.receive();
         self.check_files(ui.ctx());
         let mut open_externally = false;
@@ -217,6 +224,14 @@ impl Viewer {
                 egui::Panel::right("simulation")
                     .default_size(300.0)
                     .show(ui, |ui| self.show_simulation_side(ui));
+            } else if self.is_comparing {
+                let clicked = egui::Panel::right("kicad-needs")
+                    .default_size(300.0)
+                    .show(ui, |ui| needs_ui::show(ui, &loaded.needs, stock))
+                    .inner;
+                if let Some(target) = clicked.and_then(|reference| find_part(loaded, &reference)) {
+                    self.go_to(target);
+                }
             } else {
                 egui::Panel::right("kicad-details")
                     .default_size(230.0)
@@ -265,7 +280,19 @@ impl Viewer {
                 if ui.button("Whole sheet").clicked() {
                     self.canvas.fit(Fit::WholeSheet);
                 }
-                ui.toggle_value(&mut self.is_simulating, "Simulate");
+                if ui
+                    .toggle_value(&mut self.is_simulating, "Simulate")
+                    .clicked()
+                {
+                    self.is_comparing = false;
+                }
+                if ui
+                    .toggle_value(&mut self.is_comparing, "Missing parts")
+                    .on_hover_text("Compares this schematic with your parts")
+                    .clicked()
+                {
+                    self.is_simulating = false;
+                }
             }
             Some(Kind::Board) => {
                 ui.toggle_value(&mut self.canvas.flipped, "From the back");
@@ -506,6 +533,16 @@ fn net_places(scene: &Scene) -> Vec<(String, NetId, Point)> {
         .collect();
     places.sort_by(|a, b| (&a.0, a.1).cmp(&(&b.0, b.1)));
     places
+}
+
+/// The part with this reference. For one drawn in several pieces, the first.
+fn find_part(loaded: &Loaded, reference: &str) -> Option<Target> {
+    let mut groups = loaded.drawing.scene.groups.iter();
+    groups
+        .find(|group| {
+            group.kind == GroupKind::Symbol && prop(&group.props, "reference") == Some(reference)
+        })
+        .map(|group| Target::Part(group.id))
 }
 
 /// Finds a part, sheet or net again after the file was read again.

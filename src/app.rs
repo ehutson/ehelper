@@ -95,7 +95,7 @@ impl App {
 
         match self.page {
             Page::Projects => {
-                for event in self.projects.show(ui, &self.store) {
+                for event in self.projects.show(ui, &self.store, &mut self.stock) {
                     self.handle(event);
                 }
             }
