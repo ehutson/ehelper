@@ -8,6 +8,7 @@ A native desktop workbench for electronics projects on Ubuntu, focused on guitar
 - **Calculators:** op-amp, transistor and JFET stages, RC filters, Big Muff, Fender/Marshall/Vox and Baxandall tone controls, dividers, LED resistors, power supplies, power amps and heatsinks, levels, and standard values. Those about a circuit draw it with your values. Results can be saved to a project and reopened.
 - **Look up parts:** pin orders, key values and datasheets for common pedal and solid-state audio parts, by number or type.
 - **Identify parts:** resistor color bands in both directions, capacitor markings, and SMD resistor codes.
+- **My parts:** what you have at home, marked have, low or out. Type `4k7, 100n, TL072 low` and press Enter to add parts, and click to change them. Look up parts and Identify parts have the same buttons. Low and out make up the shopping list.
 - **Updates:** tells you when a newer KiCad or ngspice is out, and installs it with Ubuntu's own package tools.
 
 Values can be typed the way they appear on a schematic: `4k7`, `47n`, `2M2`, `0.047u`.
@@ -52,14 +53,14 @@ KiCad comes from [KiCad's own package source](https://launchpad.net/~kicad), bec
 | --- | --- |
 | Project files | Where they already are |
 | Notes | Markdown files in the project folder. New ones go in `notes/` |
-| Project list, saved calculations and simulation settings | `~/.local/share/ehelper/ehelper.db` |
+| Project list, saved calculations, simulation settings and your parts | `~/.local/share/ehelper/ehelper.db` |
 | Newest known versions of KiCad and ngspice | `~/.local/share/ehelper/updates.json` |
 
 Removing a project from the app never deletes its folder. Set `EHELPER_DATA_DIR` to keep the database somewhere else.
 
 ## Code layout
 
-One module per feature: `projects`, `calculators`, `parts`, `identify`, `kicad`, `simulation` and `updates`. In each, `ui.rs` draws the page, with larger pieces such as `image_view.rs`, `table_editor.rs` and `circuit_ui.rs` next to it. The other files hold logic that doesn't depend on the UI. `app.rs` connects them.
+One module per feature: `projects`, `calculators`, `parts`, `identify`, `inventory`, `kicad`, `simulation` and `updates`. In each, `ui.rs` draws the page, with larger pieces such as `image_view.rs`, `table_editor.rs` and `circuit_ui.rs` next to it. The other files hold logic that doesn't depend on the UI. `app.rs` connects them.
 
 To add a calculator, describe its fields and formula in a new file in `src/calculators` and list it in `ALL` in `mod.rs`. The page, saving and reopening then work without more code. If it is about a circuit, add a drawing too (`circuit.rs`). The tests check that every drawing is fully connected, and that the filters and tone controls behave as drawn.
 
@@ -70,6 +71,8 @@ To add a calculator, describe its fields and formula in a new file in `src/calcu
 `src/simulation` reads the parts and nets of a schematic (`circuit.rs`), finds a model for each part (`matching.rs`), writes a netlist (`netlist.rs`) and runs ngspice in the background (`ngspice.rs`). `recording.rs` reads and converts recordings, and `player.rs` plays them. To add a model, add its datasheet values to `models.toml`. `tests/simulation` checks circuits against hand calculations, and runs every built-in model.
 
 `src/updates` finds what is installed (`installed.rs`), asks what is newest (`online.rs`), and runs the installation (`install.rs`). Its tests replace the computer and the internet (`system.rs`). To ask the real servers, run `cargo test asks_the_real_servers -- --ignored`. After comparing the viewer with a new major version of KiCad, raise `VIEWER_KNOWS_KICAD`.
+
+`src/inventory/entry.rs` reads typed parts and gives each one name, so `4k7` and `4700` are the same resistor. Counts are left out on purpose.
 
 To add a part, add it to a file in `src/parts/catalog`. Pin orders and values go under the datasheet you read them from. List pins starting at pin 1, and check that the maker numbers its drawing the same way as the app's: some makers number the TO-92 from the other side. If the datasheet only shows a drawing and you took the order from KiCad, set `source = "kicad"`.
 

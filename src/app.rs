@@ -4,6 +4,8 @@ use eframe::egui;
 
 use crate::calculators::ui::{CalculatorsPage, SaveRequest};
 use crate::identify::ui::IdentifyPage;
+use crate::inventory::Stock;
+use crate::inventory::ui::InventoryPage;
 use crate::notice::Notice;
 use crate::parts::ui::PartsPage;
 use crate::projects::ui::{Event, ProjectsPage};
@@ -16,6 +18,7 @@ enum Page {
     Calculators,
     Parts,
     Identify,
+    Inventory,
     Updates,
 }
 
@@ -26,6 +29,8 @@ pub struct App {
     calculators: CalculatorsPage,
     parts: PartsPage,
     identify: IdentifyPage,
+    inventory: InventoryPage,
+    stock: Stock,
     updates: UpdatesPage,
     notice: Option<Notice>,
 }
@@ -49,11 +54,13 @@ impl App {
         });
         Ok(Self {
             projects: ProjectsPage::new(&store)?,
+            stock: store.stock()?,
             store,
             page: Page::Projects,
             calculators: CalculatorsPage::default(),
             parts: PartsPage::default(),
             identify: IdentifyPage::default(),
+            inventory: InventoryPage::default(),
             updates,
             notice: None,
         })
@@ -70,12 +77,14 @@ impl App {
                     (Page::Calculators, "Calculators"),
                     (Page::Parts, "Look up parts"),
                     (Page::Identify, "Identify parts"),
+                    (Page::Inventory, "My parts"),
                     (Page::Updates, &updates),
                 ] {
                     if ui.selectable_label(self.page == page, name).clicked() {
                         // The file's own page shows any problem, so stay on it.
                         if self.projects.flush() {
                             self.page = page;
+                            self.inventory.left();
                         }
                     }
                 }
@@ -101,9 +110,19 @@ impl App {
                     self.save(&request);
                 }
             }
-            Page::Parts => self.parts.show(ui),
-            Page::Identify => self.identify.show(ui),
+            Page::Parts => self.parts.show(ui, &mut self.stock),
+            Page::Identify => self.identify.show(ui, &mut self.stock),
+            Page::Inventory => {
+                if let Some(part) = self.inventory.show(ui, &mut self.stock) {
+                    self.parts.open(part);
+                    self.page = Page::Parts;
+                    self.inventory.left();
+                }
+            }
             Page::Updates => self.updates.show(ui),
+        }
+        if let Some(problem) = self.stock.take_problem() {
+            self.notice = Some(Notice::Problem(problem));
         }
     }
 

@@ -7,6 +7,7 @@ use rusqlite::{Connection, ErrorCode, params};
 use thiserror::Error;
 
 use crate::calculators::{Inputs, ResultLine};
+use crate::inventory::Stock;
 use crate::simulation::saved::Saved;
 
 #[derive(Debug, Error)]
@@ -70,6 +71,11 @@ impl Store {
     /// What simulations keep, in the same database.
     pub fn simulations(&self) -> Saved {
         Saved::new(self.connection.clone())
+    }
+
+    /// The parts inventory, in the same database.
+    pub fn stock(&self) -> Result<Stock> {
+        Ok(Stock::new(self.connection.clone())?)
     }
 
     pub fn projects(&self) -> Result<Vec<Project>> {

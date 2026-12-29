@@ -497,3 +497,69 @@ fn offers_a_newer_kicad() {
     let saved = fs::read_to_string(data.path().join("updates.json")).unwrap();
     assert!(saved.contains("\"package\""), "{saved}");
 }
+
+#[test]
+fn parts_are_added_and_changed_without_leaving_the_box() {
+    let data = tempfile::tempdir().unwrap();
+    let mut app = window(data.path());
+    click(&mut app, "My parts");
+    // The box has the focus from the start, and again after each Enter.
+    for text in ["4k7", "tl072 low, red LED"] {
+        app.event(egui::Event::Text(text.to_owned()));
+        app.run_steps(2);
+        press(&mut app, egui::Key::Enter);
+    }
+    assert!(app.query_by_label("Added 2 parts").is_some());
+    click(&mut app, "4.7 kΩ: Out");
+    // Clicking a button doesn't take the focus away.
+    app.event(egui::Event::Text("4k7".to_owned()));
+    app.run_steps(2);
+    assert!(app.query_by_label("red LED").is_none());
+    type_into(&mut app, "Add or find parts", " ");
+    click(&mut app, "Remove red LED");
+    click(&mut app, "Undo");
+    assert!(app.query_by_label("red LED").is_some());
+
+    type_into(&mut app, "Add or find parts", "4700");
+    assert!(app.query_by_label("red LED").is_none());
+    assert!(
+        app.query_by_label("Enter changes 4.7 kΩ from out to have")
+            .is_some()
+    );
+    type_into(&mut app, "Add or find parts", " ");
+    click(&mut app, "Shopping list (2)");
+    assert!(app.query_by_label("red LED").is_none());
+
+    // The other pages show and change the same list.
+    click(&mut app, "Identify parts");
+    // Once for the color bands and once for the SMD code.
+    assert_eq!(app.query_all_by_label("4.7 kΩ in my parts:").count(), 2);
+    click(&mut app, "100 nF: Have");
+    click(&mut app, "My parts");
+    click(&mut app, "TL072");
+    click(&mut app, "TL072: Have");
+
+    drop(app);
+    let mut app = window(data.path());
+    click(&mut app, "My parts");
+    assert!(app.query_by_label("All (4)").is_some());
+    click(&mut app, "Shopping list (1)");
+    click(&mut app, "Got everything");
+    assert!(app.query_by_label("Nothing is low or out.").is_some());
+}
+
+#[test]
+fn a_range_adds_an_assortment_but_keeps_known_levels() {
+    let data = tempfile::tempdir().unwrap();
+    let mut app = window(data.path());
+    click(&mut app, "My parts");
+    app.event(egui::Event::Text("10k low".to_owned()));
+    app.run_steps(2);
+    press(&mut app, egui::Key::Enter);
+    click(&mut app, "Add a range…");
+    click(&mut app, "Add 60 values");
+    assert!(app.query_by_label("All (61)").is_some());
+    assert!(app.query_by_label("Shopping list (1)").is_some());
+    click(&mut app, "Undo");
+    assert!(app.query_by_label("All (1)").is_some());
+}

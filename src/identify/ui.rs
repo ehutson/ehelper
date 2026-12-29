@@ -5,6 +5,8 @@ use eframe::egui::{self, Align2, Color32, FontId, RichText, Sense, Stroke, Strok
 use super::resistor_bands::{self, Color, Role};
 use super::{capacitor, smd};
 use crate::calculators::Series;
+use crate::inventory::ui::show_level;
+use crate::inventory::{Entry, Stock};
 use crate::units::{self, FARAD, OHM, VOLT};
 
 const FIELD_WIDTH: f32 = 130.0;
@@ -34,7 +36,7 @@ impl Default for IdentifyPage {
 }
 
 impl IdentifyPage {
-    pub fn show(&mut self, ui: &mut egui::Ui) {
+    pub fn show(&mut self, ui: &mut egui::Ui, stock: &mut Stock) {
         egui::CentralPanel::default().show(ui, |ui| {
             egui::ScrollArea::vertical()
                 .auto_shrink(false)
@@ -42,20 +44,20 @@ impl IdentifyPage {
                     ui.horizontal_top(|ui| {
                         ui.vertical(|ui| {
                             ui.set_width(520.0);
-                            self.show_resistor(ui);
+                            self.show_resistor(ui, stock);
                         });
                         ui.add_space(24.0);
                         ui.vertical(|ui| {
-                            self.show_capacitor(ui);
+                            self.show_capacitor(ui, stock);
                             ui.add_space(24.0);
-                            self.show_smd(ui);
+                            self.show_smd(ui, stock);
                         });
                     });
                 });
         });
     }
 
-    fn show_resistor(&mut self, ui: &mut egui::Ui) {
+    fn show_resistor(&mut self, ui: &mut egui::Ui, stock: &mut Stock) {
         ui.heading("Resistor color bands");
         ui.label("Pick the bands to read a value, or type a value to see its bands.");
         ui.add_space(8.0);
@@ -88,7 +90,7 @@ impl IdentifyPage {
         }
         ui.add_space(8.0);
         draw_resistor(ui, &self.bands);
-        self.show_reading(ui);
+        self.show_reading(ui, stock);
         ui.add_space(8.0);
         if show_band_table(ui, &mut self.bands) {
             self.resistor_error = None;
@@ -98,7 +100,7 @@ impl IdentifyPage {
         }
     }
 
-    fn show_reading(&self, ui: &mut egui::Ui) {
+    fn show_reading(&self, ui: &mut egui::Ui, stock: &mut Stock) {
         // Bands that no longer match the typed value would read as a wrong answer.
         if self.resistor_error.is_some() {
             return;
@@ -115,6 +117,7 @@ impl IdentifyPage {
             .size(22.0)
             .strong(),
         );
+        show_value(ui, stock, reading.ohms, OHM);
         if reading.ohms == 0.0 {
             return;
         }
@@ -170,7 +173,7 @@ impl IdentifyPage {
         };
     }
 
-    fn show_capacitor(&mut self, ui: &mut egui::Ui) {
+    fn show_capacitor(&mut self, ui: &mut egui::Ui, stock: &mut Stock) {
         ui.heading("Capacitor markings");
         ui.label("Reads codes such as 104K, 2A473J, 4n7 and .047.");
         ui.add_space(8.0);
@@ -187,6 +190,7 @@ impl IdentifyPage {
                     }
                     ui.label(RichText::new(text).size(22.0).strong());
                     ui.weak(capacitor::equivalents(reading.farads));
+                    show_value(ui, stock, reading.farads, FARAD);
                     if let Some(caution) = reading.caution {
                         ui.label(format!("⚠ {caution}"));
                     }
@@ -212,7 +216,7 @@ impl IdentifyPage {
         }
     }
 
-    fn show_smd(&mut self, ui: &mut egui::Ui) {
+    fn show_smd(&mut self, ui: &mut egui::Ui, stock: &mut Stock) {
         ui.heading("SMD resistor codes");
         ui.label("Reads codes such as 472, 4701, 4R7 and 01C.");
         ui.add_space(8.0);
@@ -223,6 +227,7 @@ impl IdentifyPage {
                     let value = units::format(reading.ohms, OHM);
                     ui.label(RichText::new(value).size(22.0).strong());
                     ui.weak(reading.style);
+                    show_value(ui, stock, reading.ohms, OHM);
                 }
                 None => {
                     ui.weak("Not a resistor code I know.");
@@ -254,6 +259,13 @@ impl IdentifyPage {
                 ui.weak(error.to_string());
             }
         }
+    }
+}
+
+/// Whether a value is in your parts.
+fn show_value(ui: &mut egui::Ui, stock: &mut Stock, value: f64, unit: &str) {
+    if let Some(entry) = Entry::read(&units::format(value, unit)) {
+        show_level(ui, stock, &entry);
     }
 }
 
