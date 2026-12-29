@@ -563,3 +563,35 @@ fn a_range_adds_an_assortment_but_keeps_known_levels() {
     click(&mut app, "Undo");
     assert!(app.query_by_label("All (1)").is_some());
 }
+
+#[test]
+fn a_schematic_lists_the_parts_that_are_missing() {
+    let (data, folder) = (tempfile::tempdir().unwrap(), tempfile::tempdir().unwrap());
+    copy_pedal(folder.path());
+    let mut app = window(data.path());
+    click(&mut app, "My parts");
+    let parts = "22n, 1M, 100k, 4k7 low, 10k 1%, 10u 25V, 1u, 470k, tl072cp, 2n3904, red LED";
+    app.event(egui::Event::Text(parts.to_owned()));
+    app.run_steps(2);
+    press(&mut app, egui::Key::Enter);
+
+    click(&mut app, "Projects");
+    add_project(&mut app, folder.path(), "Boost");
+    wait_for(&mut app, "pedal.kicad_sch");
+    click(&mut app, "pedal.kicad_sch");
+    wait_for(&mut app, "Missing parts");
+    click(&mut app, "Missing parts");
+    // The 4.7 µF capacitor, the BC549s and the 4013. The parts that aren't fitted don't count.
+    assert!(app.query_by_label("3 of 14 missing").is_some());
+    assert!(app.query_by_label("47 pF").is_none());
+    // Two of the parts are on another sheet, which opens with a click.
+    click(&mut app, "Q3");
+
+    click(&mut app, "Add to shopping list");
+    click(&mut app, "BC549: Have");
+    assert!(app.query_by_label("2 of 14 missing").is_some());
+    click(&mut app, "Undo");
+    assert!(app.query_by_label("3 of 14 missing").is_some());
+    click(&mut app, "My parts");
+    assert!(app.query_by_label("Shopping list (4)").is_some());
+}

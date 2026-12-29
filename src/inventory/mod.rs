@@ -3,6 +3,8 @@
 //! There are no counts on purpose: a list that has to be kept exact doesn't get used.
 
 mod entry;
+pub mod needs;
+pub mod needs_ui;
 mod range;
 mod stock;
 pub mod ui;
