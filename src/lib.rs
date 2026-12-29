@@ -6,6 +6,7 @@ pub mod db;
 pub mod identify;
 pub mod inventory;
 pub mod kicad;
+pub mod markdown;
 mod notice;
 pub mod parts;
 mod plots;

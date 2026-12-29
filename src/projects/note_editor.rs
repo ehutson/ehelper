@@ -3,7 +3,8 @@
 use std::path::Path;
 
 use eframe::egui::{self, RichText};
-use egui_commonmark::{CommonMarkCache, CommonMarkViewer};
+
+use crate::markdown::{Content, MarkdownView};
 
 use super::autosave::Autosave;
 use super::diagram_view::Diagrams;
@@ -29,7 +30,7 @@ pub enum NoteMode {
 /// What the preview has worked out about the note on display.
 #[derive(Default)]
 pub struct Preview {
-    markdown: CommonMarkCache,
+    markdown: MarkdownView,
     diagrams: Diagrams,
     images: NoteImages,
 }
@@ -136,20 +137,18 @@ impl NoteEditor {
         let Preview {
             markdown, diagrams, ..
         } = preview;
-        let shared = diagrams.clone();
-        let show_diagram = move |ui: &mut egui::Ui, text: String| shared.show(ui, &text);
-        let changed = egui::ScrollArea::vertical()
-            .id_salt("note-preview")
-            .auto_shrink(false)
-            .show(ui, |ui| {
-                CommonMarkViewer::new()
-                    .default_implicit_uri_scheme(note_images::SCHEME)
-                    .render_codeblock_fn("mermaid", Some(&show_diagram))
-                    .show_mut(ui, markdown, &mut self.document.file.text)
-                    .response
-                    .changed()
-            })
-            .inner;
+        let show_diagram = |ui: &mut egui::Ui, language: &str, text: &str| {
+            let is_diagram = language == "mermaid";
+            if is_diagram {
+                diagrams.show(ui, text);
+            }
+            is_diagram
+        };
+        let content = Content {
+            image_scheme: note_images::SCHEME,
+            special_code: &show_diagram,
+        };
+        let changed = markdown.show(ui, &mut self.document.file.text, &content);
         diagrams.clean_up(ui.ctx());
         changed
     }
