@@ -6,7 +6,8 @@ use rusqlite::Connection;
 
 /// Applied in order; `user_version` records how many have run.
 /// Never edit a released entry. Add a new one instead.
-const MIGRATIONS: &[&str] = &["
+const MIGRATIONS: &[&str] = &[
+    "
     CREATE TABLE project (
         id         INTEGER PRIMARY KEY,
         name       TEXT NOT NULL,
@@ -25,7 +26,19 @@ const MIGRATIONS: &[&str] = &["
     ) STRICT;
 
     CREATE INDEX calculation_by_project ON calculation (project_id);
-"];
+",
+    "
+    CREATE TABLE simulation (
+        schematic TEXT PRIMARY KEY,
+        setup     TEXT NOT NULL
+    ) STRICT;
+
+    CREATE TABLE model_file (
+        name     TEXT PRIMARY KEY,
+        contents TEXT NOT NULL
+    ) STRICT;
+",
+];
 
 pub fn open(path: &Path) -> rusqlite::Result<Connection> {
     prepare(Connection::open(path)?)

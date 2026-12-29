@@ -7,5 +7,7 @@ pub mod identify;
 pub mod kicad;
 mod notice;
 pub mod parts;
+mod plots;
 pub mod projects;
+pub mod simulation;
 pub mod units;

@@ -18,6 +18,7 @@ use super::text_file::TextFile;
 use crate::kicad;
 use crate::kicad::ui::Viewer;
 use crate::notice::Notice;
+use crate::simulation::saved::Saved;
 
 /// Which file to go to from the open one.
 #[derive(Clone, Copy)]
@@ -53,6 +54,7 @@ struct Workspace {
     scan: Option<Receiver<Result<Listing, String>>>,
     filter: String,
     open: OpenItem,
+    simulations: Saved,
     /// Brings the open file into view in the list, after moving with the keyboard.
     reveal_open: bool,
 }
@@ -205,6 +207,7 @@ impl ProjectsPage {
                 }
                 let mut workspace = Workspace {
                     project: project.clone(),
+                    simulations: store.simulations(),
                     calculations,
                     listing: None,
                     scan: None,
@@ -525,7 +528,8 @@ impl Workspace {
     }
 
     fn open_file(&mut self, ctx: &egui::Context, file: ProjectFile, events: &mut Vec<Event>) {
-        let (item, problem) = OpenItem::for_file(file, ctx, &self.project.folder);
+        let (item, problem) =
+            OpenItem::for_file(file, ctx, &self.project.folder, &self.simulations);
         if let Some(problem) = problem {
             events.push(Event::Notice(Notice::Problem(problem)));
         }
@@ -778,9 +782,14 @@ impl Workspace {
 
 impl OpenItem {
     /// Opens a file in the app if it can be, and says why if it should have been.
-    fn for_file(file: ProjectFile, ctx: &egui::Context, folder: &Path) -> (Self, Option<String>) {
+    fn for_file(
+        file: ProjectFile,
+        ctx: &egui::Context,
+        folder: &Path,
+        simulations: &Saved,
+    ) -> (Self, Option<String>) {
         if kicad::Kind::of(&file.path).is_some() {
-            let viewer = Viewer::open(ctx, &file.path, folder);
+            let viewer = Viewer::open(ctx, &file.path, folder, simulations.clone());
             return (Self::Kicad(Box::new(viewer)), None);
         }
         let opened = match file.kind {

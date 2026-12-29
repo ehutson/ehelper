@@ -5,11 +5,13 @@
 #[path = "support/compare.rs"]
 mod compare;
 
+use std::collections::{BTreeMap, BTreeSet};
 use std::fs;
 use std::path::{Path, PathBuf};
 
 use eda_view::vector::{Item, LayerKind, Role, schematic};
 use ehelper::kicad::{self, Drawing};
+use ehelper::simulation::circuit::Circuit;
 
 /// Square millimetres. Line ends and round corners never match exactly.
 const ALLOWED: f64 = 1.5;
@@ -62,6 +64,23 @@ fn schematic_has_kicads_nets() {
     let mut ours = compare::our_nets(&scene);
     // KiCad lists only nets with a part on them.
     ours.retain(|_, pins| !pins.is_empty());
+    assert_eq!(ours, compare::kicad_nets(&netlist));
+}
+
+#[test]
+fn a_simulation_gets_kicads_connections() {
+    let circuit = Circuit::from_scene(&load("pedal.kicad_sch").scene);
+    let netlist = fs::read_to_string(folder().join("exports/net.txt")).unwrap();
+    let ours: BTreeMap<String, BTreeSet<String>> = circuit
+        .nets
+        .iter()
+        .map(|(net, name)| {
+            let pins = circuit.pins_on(*net);
+            let pins = pins.map(|(part, pin)| format!("{}.{}", part.reference, pin.number));
+            (name.clone(), pins.collect())
+        })
+        .filter(|(_, pins): &(_, BTreeSet<String>)| !pins.is_empty())
+        .collect();
     assert_eq!(ours, compare::kicad_nets(&netlist));
 }
 

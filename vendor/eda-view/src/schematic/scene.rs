@@ -235,8 +235,8 @@ struct Builder {
     nets: Nets,
     /// Items on a net, by their index in the scene.
     connected: Vec<(usize, Node)>,
-    /// Pins that aren't drawn: symbol, number and net.
-    hidden_pins: Vec<(u32, String, Node)>,
+    /// Pins that aren't drawn: symbol, number, name and net.
+    hidden_pins: Vec<(u32, String, String, Node)>,
     variables: Variables,
     labels: LabelStyle,
     /// Pages in traversal order, framed once the sheet count is known.
@@ -419,12 +419,15 @@ impl Builder {
         for (item, node) in std::mem::take(&mut self.connected) {
             self.scene.items[item].net = Some(of_node[node]);
         }
-        for (group, number, node) in std::mem::take(&mut self.hidden_pins) {
+        for (group, number, name, node) in std::mem::take(&mut self.hidden_pins) {
             let net = of_node[node].to_string();
             if let Some(group) = self.scene.groups.iter_mut().find(|g| g.id == group) {
                 group
                     .props
                     .push(Prop::new(format!("hidden_pin:{number}"), net));
+                group
+                    .props
+                    .push(Prop::new(format!("hidden_pin_name:{number}"), name));
             }
         }
         self.scene.nets = nets;
@@ -940,6 +943,11 @@ fn add_symbols(
             Prop::new("in_bom", inst.in_bom.to_string()),
             Prop::new("on_board", inst.on_board.to_string()),
             Prop::new("unit", inst.unit.to_string()),
+            Prop::new(
+                "exclude_from_sim",
+                (raw.and_then(|node| node.child_str("exclude_from_sim")) == Some("yes"))
+                    .to_string(),
+            ),
         ];
         props.extend(
             inst.properties
@@ -1044,7 +1052,8 @@ fn add_symbols(
                 b.nets.pin(page, at.into(), &reference, &name)
             };
             if pin_style.hidden {
-                b.hidden_pins.push((gid, pin.number.clone(), node));
+                b.hidden_pins
+                    .push((gid, pin.number.clone(), pin.name.clone(), node));
                 continue;
             }
             let a = pin.rotation.to_radians();
