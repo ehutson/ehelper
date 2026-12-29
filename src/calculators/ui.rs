@@ -314,7 +314,13 @@ fn show_outcome(ui: &mut egui::Ui, calculator: &Calculator, outcome: &Outcome) {
     }
     if !outcome.response.is_empty() {
         ui.add_space(8.0);
-        plots::show_response(ui, calculator.id, &outcome.response, 280.0);
+        plots::show_response(
+            ui,
+            calculator.id,
+            &outcome.response,
+            &plots::palette(ui),
+            280.0,
+        );
     }
 }
 

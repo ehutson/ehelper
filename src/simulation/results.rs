@@ -6,9 +6,8 @@ use std::thread;
 
 use eda_view::vector::NetId;
 
-use super::models::Spread;
-use super::netlist::Netlist;
 use super::ngspice::{self, Error, PERIODS, Stop};
+use super::runner::Run;
 
 /// The voltage of each net without a signal.
 pub type Bias = BTreeMap<NetId, f64>;
@@ -83,11 +82,20 @@ impl Distortion {
     }
 }
 
-/// One answer. They arrive one by one, the quick ones first.
+/// One answer, with the key of its run. They arrive one by one, the quick ones first.
 #[derive(Debug, Clone, PartialEq)]
 pub enum Answer {
-    Quick(Spread, Result<(Bias, Vec<[f64; 2]>), Error>),
-    Waves(Spread, Result<[Waveform; 2], Error>),
+    Quick(u8, Result<(Bias, Vec<[f64; 2]>), Error>),
+    Waves(u8, Result<Waves, Error>),
+}
+
+/// What an oscilloscope would show.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Waves {
+    pub input: Waveform,
+    pub output: Waveform,
+    /// Of the output, if a signal gets there.
+    pub distortion: Option<Distortion>,
 }
 
 /// A simulation in the background. Dropping it stops ngspice.
@@ -98,28 +106,33 @@ pub struct Simulation {
 
 impl Simulation {
     /// `wake` is called after each answer.
-    pub fn start(netlist: Netlist, wake: impl Fn() + Clone + Send + 'static) -> Self {
+    pub fn start(runs: Vec<Run>, wake: impl Fn() + Clone + Send + 'static) -> Self {
         let (sender, answers) = mpsc::channel();
         let stop = Stop::default();
-        let spreads: &[Spread] = if netlist.has_jfets {
-            &Spread::ALL
-        } else {
-            &[Spread::Typical]
-        };
-        for &spread in spreads {
-            let (netlist, stop) = (netlist.clone(), stop.clone());
+        for Run {
+            key,
+            netlist,
+            spread,
+        } in runs
+        {
+            let stop = stop.clone();
             let (sender, wake) = (sender.clone(), wake.clone());
             thread::spawn(move || {
                 let quick = ngspice::bias_and_response(&netlist, spread, &stop);
                 let works = quick.is_ok();
                 // Nobody is listening if a newer simulation took over.
-                if sender.send(Answer::Quick(spread, quick)).is_err() {
+                if sender.send(Answer::Quick(key, quick)).is_err() {
                     return;
                 }
                 wake();
                 if works {
                     let waves = ngspice::waveforms(&netlist, spread, &stop);
-                    let _ = sender.send(Answer::Waves(spread, waves));
+                    let waves = waves.map(|[input, output]| Waves {
+                        distortion: output.distortion(netlist.frequency),
+                        input,
+                        output,
+                    });
+                    let _ = sender.send(Answer::Waves(key, waves));
                     wake();
                 }
             });

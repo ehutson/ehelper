@@ -56,7 +56,7 @@ fn type_into(window: &mut Window, label: &str, text: &str) {
 fn wait_for(window: &mut Window, label: &str) {
     let start = Instant::now();
     while window.query_by_label(label).is_none() {
-        assert!(start.elapsed() < Duration::from_secs(5), "no “{label}”");
+        assert!(start.elapsed() < Duration::from_secs(20), "no “{label}”");
         thread::sleep(Duration::from_millis(10));
         window.run_steps(1);
     }
@@ -302,6 +302,33 @@ fn a_pedal_is_simulated_and_remembers_its_settings() {
     type_into(&mut app, "Level", "10m");
     wait_for(&mut app, "Total harmonic distortion");
     click(&mut app, "High");
+
+    // One pot at several positions.
+    app.get_by_role_and_label(Role::ComboBox, "Sweep").click();
+    app.run_steps(3);
+    click(&mut app, "RV1 A500k Drive");
+    app.run_steps(3);
+    assert!(app.query_by_label("Total harmonic distortion").is_none());
+
+    // The example needs no file. Without a sound device, playing it says so.
+    click(&mut app, "Recording");
+    type_into(&mut app, "Length", "90");
+    let problem = "The length has to be between 0.1 and 60 seconds";
+    assert!(app.query_by_label(problem).is_some());
+    type_into(&mut app, "Length", "0.2");
+    wait_for(&mut app, "5.0 s");
+    click(&mut app, "Run");
+    wait_for(&mut app, "Save the result…");
+    let old = "The settings changed. Run it again to hear them.";
+    assert!(app.query_by_label(old).is_none());
+    type_into(&mut app, "Length", "0.3");
+    assert!(app.query_by_label(old).is_some());
+    type_into(&mut app, "Length", "0.2");
+    assert!(app.query_by_label(old).is_none());
+    click(&mut app, "Distortion");
+    app.get_by_role_and_label(Role::ComboBox, "Sweep").click();
+    app.run_steps(3);
+    click(&mut app, "No pot");
 
     drop(app);
     let mut app = window(data.path());

@@ -1,6 +1,6 @@
 [package]
 name = "ehelper"
-version = "0.5.0"
+version = "0.6.0"
 edition = "2024"
 rust-version = "1.95"
 description = "Desktop workbench for electronics projects and audio calculators"
@@ -30,6 +30,8 @@ serde_json = "1"
 tempfile = "3"
 thiserror = "2"
 toml = "1"
+rodio = { version = "0.23", default-features = false, features = ["playback", "wav", "flac", "mp3", "mp4", "vorbis", "symphonia-aiff"] }
+hound = "3.5.1"
 
 [dev-dependencies]
 egui_kittest = "0.38"

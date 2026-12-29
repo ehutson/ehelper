@@ -4,7 +4,7 @@ A native desktop workbench for electronics projects on Ubuntu, focused on guitar
 
 - **Projects:** point it at a folder you already have. It lists the files by kind, shows images, edits Markdown notes with a preview, edits CSV files in a grid, and opens everything else in its own app. The arrow keys move through the files.
 - **KiCad schematics and boards:** view them in the app without KiCad installed. Click a part or a connection to see what it is and light up its whole net, search for either, go through the sheets, and switch board layers on and off. The view follows the file when KiCad saves it.
-- **Simulation:** press Simulate beside a schematic to see DC voltages on the drawing, and its frequency response, waveform and distortion. Set the supply, signal and pots, and pick another input or output by clicking a wire. KiCad isn't needed and the schematic isn't changed. It uses [ngspice](https://ngspice.sourceforge.io).
+- **Simulation:** press Simulate beside a schematic to see DC voltages on the drawing, and its frequency response, waveform and distortion. Set the supply, signal and pots, and pick another input or output by clicking a wire. Sweep shows a pot at five positions at once. A guitar recording can be sent through the circuit, to hear it before building it. KiCad isn't needed and the schematic isn't changed. It uses [ngspice](https://ngspice.sourceforge.io).
 - **Calculators:** op-amp, transistor and JFET stages, RC filters, Big Muff, Fender/Marshall/Vox and Baxandall tone controls, dividers, LED resistors, power supplies, power amps and heatsinks, levels, and standard values. Those about a circuit draw it with your values. Results can be saved to a project and reopened.
 - **Look up parts:** pin orders, key values and datasheets for common pedal and solid-state audio parts, by number or type.
 - **Identify parts:** resistor color bands in both directions, capacitor markings, and SMD resistor codes.
@@ -13,7 +13,7 @@ Values can be typed the way they appear on a schematic: `4k7`, `47n`, `2M2`, `0.
 
 ## Install
 
-You need [Rust](https://rustup.rs) 1.95 or later and a C compiler (`sudo apt install build-essential`).
+You need [Rust](https://rustup.rs) 1.95 or later and a C compiler (`sudo apt install build-essential pkg-config libasound2-dev`).
 
 ```sh
 cargo install cargo-deb
@@ -32,6 +32,12 @@ The app finds a model from a part's value, such as `J201` or `TL072`, and asks a
 For a closer match, add the model file from the part's maker under Models. The app only reads the model definitions in it, and never runs commands. Models set in KiCad's own simulation fields are used too.
 
 The frequency response is for a small signal that doesn't clip.
+
+## Hearing a circuit
+
+On the Recording page, choose a recording of a guitar plugged straight into an audio interface, or use the example riff. Files don't say how many volts they were, so set the loudest peak to what your guitar gives. A pedal takes about two seconds for each second of sound.
+
+The original and the result are played equally loud, and you can switch between them while they play. Speakers aren't simulated, so distortion sounds harsher than through a guitar amp.
 
 ## Where things are kept
 
@@ -53,7 +59,7 @@ To add a calculator, describe its fields and formula in a new file in `src/calcu
 
 `tests/kicad.rs` compares drawings and nets with files exported by KiCad itself. After changing the project in `tests/kicad/pedal`, or to check against a newer KiCad, run `tests/kicad/export.sh`. `cargo run --release --example compare_kicad` does the same comparison for any other file.
 
-`src/simulation` reads the parts and nets of a schematic (`circuit.rs`), finds a model for each part (`matching.rs`), writes a netlist (`netlist.rs`) and runs ngspice in the background (`ngspice.rs`). To add a model, add its datasheet values to `models.toml`. `tests/simulation` checks circuits against hand calculations, and runs every built-in model.
+`src/simulation` reads the parts and nets of a schematic (`circuit.rs`), finds a model for each part (`matching.rs`), writes a netlist (`netlist.rs`) and runs ngspice in the background (`ngspice.rs`). `recording.rs` reads and converts recordings, and `player.rs` plays them. To add a model, add its datasheet values to `models.toml`. `tests/simulation` checks circuits against hand calculations, and runs every built-in model.
 
 To add a part, add it to a file in `src/parts/catalog`. Pin orders and values go under the datasheet you read them from. List pins starting at pin 1, and check that the maker numbers its drawing the same way as the app's: some makers number the TO-92 from the other side. If the datasheet only shows a drawing and you took the order from KiCad, set `source = "kicad"`.
 

@@ -17,7 +17,8 @@ const CLOSED: f64 = 0.01;
 /// A circuit that is ready to simulate.
 #[derive(Debug, Clone, PartialEq)]
 pub struct Netlist {
-    /// Everything except what to calculate, for each spread of the JFETs.
+    /// Everything except the signal and what to calculate, for each spread of the JFETs.
+    /// The signal belongs on a node called `signal`.
     decks: BTreeMap<u8, String>,
     pub output: NetId,
     pub input: NetId,
@@ -132,9 +133,6 @@ pub fn write(circuit: &Circuit, setup: &Setup, library: &Library) -> Result<Netl
             node(Some(*net))
         ));
     }
-    line(format_args!(
-        "Vsignal signal 0 DC 0 AC 1 SIN(0 {level:e} {frequency:e})"
-    ));
     line(format_args!(
         "Rsource signal {} {source:e}",
         node(Some(input))
@@ -298,6 +296,12 @@ fn describe_left_out(parts: &[(&Part, &'static str)]) -> Vec<String> {
 }
 
 impl Netlist {
+    /// The test signal for the frequency response and the waveforms.
+    pub fn sine(&self) -> String {
+        let (level, frequency) = (self.level, self.frequency);
+        format!("Vsignal signal 0 DC 0 AC 1 SIN(0 {level:e} {frequency:e})\n")
+    }
+
     pub fn deck(&self, spread: Spread) -> &str {
         let deck = self.decks.get(&(spread as u8));
         deck.or_else(|| self.decks.get(&(Spread::Typical as u8)))

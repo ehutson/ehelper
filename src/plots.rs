@@ -9,7 +9,13 @@ use crate::calculators::Curve;
 use crate::units;
 
 /// Draws gain in dB over frequency. The plot's x axis holds log₁₀ of the frequency.
-pub fn show_response(ui: &mut egui::Ui, id: &str, curves: &[Curve], height: f32) {
+pub fn show_response(
+    ui: &mut egui::Ui,
+    id: &str,
+    curves: &[Curve],
+    colors: &[Color32],
+    height: f32,
+) {
     let levels = curves.iter().flat_map(|c| &c.points).map(|p| p[1]);
     let (low, high) = levels.fold((f64::MAX, f64::MIN), |(low, high), level| {
         (low.min(level), high.max(level))
@@ -46,12 +52,15 @@ pub fn show_response(ui: &mut egui::Ui, id: &str, curves: &[Curve], height: f32)
             ))
         });
     if curves.len() > 1 {
-        plot = plot.legend(Legend::default().position(Corner::LeftBottom));
+        plot = plot.legend(
+            Legend::default()
+                .follow_insertion_order(true)
+                .position(Corner::LeftBottom),
+        );
     }
 
-    let colors = palette(ui);
     plot.show(ui, |plot| {
-        let colored: Vec<_> = curves.iter().zip(colors.into_iter().cycle()).collect();
+        let colored: Vec<_> = curves.iter().zip(colors.iter().cycle()).collect();
         // The first one is the most important, so it's drawn last, on top.
         for (curve, color) in colored.into_iter().rev() {
             let points: PlotPoints = curve
@@ -61,7 +70,7 @@ pub fn show_response(ui: &mut egui::Ui, id: &str, curves: &[Curve], height: f32)
                 .collect();
             plot.line(
                 Line::new(curve.name.clone(), points)
-                    .color(color)
+                    .color(*color)
                     .width(2.0),
             );
         }
@@ -89,6 +98,22 @@ fn frequency_label(log_frequency: f64) -> String {
         10_000 => "10k".into(),
         _ => String::new(),
     }
+}
+
+/// Steps of one color, from faint to strong.
+pub fn shades(ui: &egui::Ui) -> [Color32; 5] {
+    let (faint, strong) = if ui.visuals().dark_mode {
+        (
+            Color32::from_rgb(24, 79, 149),
+            Color32::from_rgb(205, 226, 251),
+        )
+    } else {
+        (
+            Color32::from_rgb(134, 182, 239),
+            Color32::from_rgb(13, 54, 107),
+        )
+    };
+    [0.0, 0.25, 0.5, 0.75, 1.0].map(|share| faint.lerp_to_gamma(strong, share))
 }
 
 /// Colors that can be told apart, in the order to use them.

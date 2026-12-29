@@ -1,20 +1,21 @@
 //! The settings and plots of a simulation, next to the schematic.
 
-use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 use std::sync::mpsc::{self, Receiver, TryRecvError};
 use std::{fs, thread};
 
 use eda_view::vector::NetId;
-use eframe::egui::{self, RichText};
-use egui_plot::{Bar, BarChart, Corner, HoverPosition, Legend, Line, Plot, PlotPoints};
+use eframe::egui::{self, Color32, RichText};
+use egui_plot::{Bar, BarChart, Corner, HoverPosition, Legend, Line, Plot, PlotPoints, Points};
 
 use super::circuit::{Circuit, Part};
 use super::matching::{Choice, Device, Unsettled, ZENERS, identify, pin_jobs, usual_pins};
 use super::models::{Family, Library, Model, ModelFile, Spread, zener};
 use super::netlist::{self, Blocked, Netlist};
 use super::ngspice::Error;
-use super::results::{Answer, Bias, Simulation, Waveform};
+use super::recording_ui::Listening;
+use super::results::Waveform;
+use super::runner::{Results, Run, Runner};
 use super::saved::Saved;
 use super::setup::{Pick, Setup, Supply};
 use crate::calculators::Curve;
@@ -22,8 +23,8 @@ use crate::{plots, units};
 
 /// Model files are text. Something this large was picked by mistake.
 const MAX_FILE: u64 = 10_000_000;
-/// Seconds that a simulation may take before a newer one replaces it.
-const PATIENCE: f64 = 0.7;
+/// Where a pot is put to show what it does, in percent.
+const POSITIONS: [u8; 5] = [0, 25, 50, 75, 100];
 const FIELD_WIDTH: f32 = 70.0;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -40,6 +41,7 @@ enum Tab {
     Response,
     Waveform,
     Distortion,
+    Recording,
 }
 
 /// Simulates one schematic, again after every change.
@@ -56,11 +58,12 @@ pub struct Simulator {
     library: Library,
     file_problems: Vec<String>,
     /// What came of a setup.
-    prepared: Option<(Setup, Result<Netlist, Blocked>)>,
-    /// What runs, or ran last, and since when.
-    simulated: Option<Netlist>,
-    running: Option<(Simulation, f64)>,
-    results: Results,
+    prepared: Option<(Setup, Result<Prepared, Blocked>)>,
+    /// The circuit as it is set, once for each version of the JFETs.
+    main: Runner,
+    /// The same with one pot at several positions.
+    sweep: Runner,
+    listening: Listening,
     picking: Option<End>,
     tab: Tab,
     show_input: bool,
@@ -68,12 +71,62 @@ pub struct Simulator {
     choosing_file: Option<Receiver<Option<PathBuf>>>,
 }
 
-#[derive(Default)]
-struct Results {
-    bias: BTreeMap<u8, Bias>,
-    response: BTreeMap<u8, Vec<[f64; 2]>>,
-    waves: BTreeMap<u8, [Waveform; 2]>,
-    error: Option<Error>,
+/// The circuits to simulate.
+struct Prepared {
+    netlist: Netlist,
+    main: Vec<Run>,
+    sweep: Vec<Run>,
+}
+
+impl Prepared {
+    fn new(circuit: &Circuit, setup: &Setup, library: &Library) -> Result<Self, Blocked> {
+        let netlist = netlist::write(circuit, setup, library)?;
+        let run = |spread: Spread| Run {
+            key: spread as u8,
+            netlist: netlist.clone(),
+            spread,
+        };
+        let main = if netlist.has_jfets {
+            Spread::ALL.into_iter().map(run).collect()
+        } else {
+            vec![run(setup.jfets)]
+        };
+        let mut sweep = vec![];
+        if let Some(pot) = &setup.sweep
+            && pots(circuit, setup, library).any(|part| part.reference == *pot)
+        {
+            for key in POSITIONS {
+                let mut setup = setup.clone();
+                setup.pots.insert(pot.clone(), f64::from(key) / 100.0);
+                sweep.push(Run {
+                    key,
+                    netlist: netlist::write(circuit, &setup, library)?,
+                    spread: setup.jfets,
+                });
+            }
+        }
+        Ok(Self {
+            netlist,
+            main,
+            sweep,
+        })
+    }
+}
+
+/// The chosen spread first, then the others to compare it with.
+fn spreads(chosen: Spread) -> Vec<Spread> {
+    let mut spreads = Spread::ALL.to_vec();
+    spreads.sort_by_key(|spread| *spread != chosen);
+    spreads
+}
+
+fn pots<'a>(
+    circuit: &'a Circuit,
+    setup: &'a Setup,
+    library: &'a Library,
+) -> impl Iterator<Item = &'a Part> {
+    let is_pot = |part: &&Part| matches!(identify(part, setup, library), Ok(Device::Pot { .. }));
+    circuit.parts.iter().filter(is_pot)
 }
 
 impl Simulator {
@@ -94,9 +147,9 @@ impl Simulator {
             library: Library::default(),
             file_problems: vec![],
             prepared: None,
-            simulated: None,
-            running: None,
-            results: Results::default(),
+            main: Runner::default(),
+            sweep: Runner::default(),
+            listening: Listening::default(),
             picking: None,
             tab: Tab::default(),
             show_input: false,
@@ -177,6 +230,7 @@ impl Simulator {
             ""
         };
         let volts = self
+            .main
             .results
             .bias
             .get(&(self.setup.jfets as u8))?
@@ -194,34 +248,19 @@ impl Simulator {
             .as_ref()
             .is_some_and(|(setup, _)| *setup == self.setup);
         if !is_current {
-            let result = netlist::write(&self.circuit, &self.setup, &self.library);
+            let result = Prepared::new(&self.circuit, &self.setup, &self.library);
             self.prepared = Some((self.setup.clone(), result));
         }
-        self.receive_answers();
+        let (main, sweep) = match &self.prepared {
+            Some((_, Ok(prepared))) => (&prepared.main[..], &prepared.sweep[..]),
+            _ => (&[][..], &[][..]),
+        };
         let now = ctx.input(|i| i.time);
-        match &self.prepared {
-            Some((_, Ok(netlist))) if self.simulated.as_ref() != Some(netlist) => {
-                let busy = self
-                    .running
-                    .as_ref()
-                    .is_some_and(|(_, start)| now - start < PATIENCE);
-                if busy {
-                    // A slider that is being dragged would never get an answer otherwise.
-                    ctx.request_repaint_after_secs(0.02);
-                } else {
-                    let wake = ctx.clone();
-                    let simulation =
-                        Simulation::start(netlist.clone(), move || wake.request_repaint());
-                    self.running = Some((simulation, now));
-                    self.simulated = Some(netlist.clone());
-                }
+        for (runner, runs) in [(&mut self.main, main), (&mut self.sweep, sweep)] {
+            let wake = ctx.clone();
+            if runner.update(runs, now, move || wake.request_repaint()) {
+                ctx.request_repaint_after_secs(0.02);
             }
-            Some((_, Err(_))) => {
-                self.running = None;
-                self.simulated = None;
-                self.results = Results::default();
-            }
-            _ => {}
         }
         // Not on every step of a slider.
         if self.setup != self.stored && !ctx.input(|i| i.pointer.any_down()) {
@@ -229,46 +268,6 @@ impl Simulator {
                 self.problem = Some(format!("The settings can't be saved: {error}"));
             }
             self.stored = self.setup.clone();
-        }
-    }
-
-    fn receive_answers(&mut self) {
-        while let Some((simulation, _)) = &self.running {
-            let (answer, more) = simulation.next();
-            if !more {
-                self.running = None;
-            }
-            let Some(answer) = answer else {
-                return;
-            };
-            let main = self.setup.jfets as u8;
-            match answer {
-                Answer::Quick(spread, Ok((bias, response))) => {
-                    let has_spread = self.simulated.as_ref().is_some_and(|n| n.has_jfets);
-                    if !has_spread {
-                        self.results.keep_only(main);
-                    }
-                    let spread = if has_spread { spread as u8 } else { main };
-                    self.results.bias.insert(spread, bias);
-                    self.results.response.insert(spread, response);
-                    if spread == main {
-                        self.results.error = None;
-                    }
-                }
-                Answer::Waves(spread, Ok(waves)) => {
-                    let has_spread = self.simulated.as_ref().is_some_and(|n| n.has_jfets);
-                    let spread = if has_spread { spread as u8 } else { main };
-                    self.results.waves.insert(spread, waves);
-                }
-                Answer::Quick(spread, Err(error)) => {
-                    self.results.forget(spread as u8);
-                    self.results.error = Some(error);
-                }
-                Answer::Waves(spread, Err(error)) => {
-                    self.results.waves.remove(&(spread as u8));
-                    self.results.error = Some(error);
-                }
-            }
         }
     }
 
@@ -314,8 +313,8 @@ impl Simulator {
         ui.add_space(8.0);
         self.show_controls(ui);
         self.show_models(ui);
-        if let Some((_, Ok(netlist))) = &self.prepared {
-            for note in &netlist.notes {
+        if let Some((_, Ok(prepared))) = &self.prepared {
+            for note in &prepared.netlist.notes {
                 ui.add_space(4.0);
                 ui.weak(note);
             }
@@ -543,7 +542,7 @@ impl Simulator {
                 _ => {}
             }
         }
-        if matches!(&self.prepared, Some((_, Ok(netlist))) if netlist.has_jfets) {
+        if matches!(&self.prepared, Some((_, Ok(prepared))) if prepared.netlist.has_jfets) {
             ui.horizontal(|ui| {
                 ui.strong("JFETs").on_hover_text(
                     "JFETs of one type differ a lot. Low and high are the ends of the \
@@ -628,6 +627,7 @@ impl Simulator {
                 (Tab::Response, "Frequency response"),
                 (Tab::Waveform, "Waveform"),
                 (Tab::Distortion, "Distortion"),
+                (Tab::Recording, "Recording"),
             ] {
                 ui.selectable_value(&mut self.tab, tab, name);
             }
@@ -635,11 +635,17 @@ impl Simulator {
                 ui.separator();
                 ui.checkbox(&mut self.show_input, "Show the input");
             }
-            if self.running.is_some() {
+            if self.tab != Tab::Recording {
+                self.show_sweep_choice(ui);
+            }
+            if self.main.is_running() || self.sweep.is_running() {
                 ui.spinner();
             }
         });
-        if let Some(error) = &self.results.error {
+        let errors = &self.main.results.errors;
+        let error = errors.get(&(self.setup.jfets as u8));
+        let others = errors.values().chain(self.sweep.results.errors.values());
+        if let Some(error) = error.or(others.into_iter().next()) {
             ui.colored_label(ui.visuals().error_fg_color, error.to_string());
             if *error == Error::NotInstalled {
                 const COMMAND: &str = "sudo apt install ngspice";
@@ -650,8 +656,8 @@ impl Simulator {
                         ui.ctx().copy_text(COMMAND.to_owned());
                     }
                     if ui.button("Try again").clicked() {
-                        self.simulated = None;
-                        self.results.error = None;
+                        self.main.retry();
+                        self.sweep.retry();
                     }
                 });
                 return;
@@ -664,55 +670,111 @@ impl Simulator {
         match self.tab {
             Tab::Response => self.show_response(ui),
             Tab::Waveform => self.show_waveform(ui),
+            Tab::Distortion if self.swept().is_some() => self.show_distortion_sweep(ui),
             Tab::Distortion => self.show_distortion(ui),
+            Tab::Recording => {
+                if let Some((_, Ok(prepared))) = &self.prepared {
+                    let folder = self.schematic.parent().unwrap_or(Path::new("/"));
+                    let setup = &mut self.setup.recording;
+                    let chosen = self.setup.jfets as u8;
+                    if let Some(run) = prepared.main.iter().find(|run| run.key == chosen) {
+                        self.listening.show(ui, setup, run, folder);
+                    }
+                }
+            }
         }
     }
 
-    /// The chosen spread first, then the others to compare it with.
-    fn spreads(&self) -> Vec<Spread> {
-        let mut spreads = Spread::ALL.to_vec();
-        spreads.sort_by_key(|spread| *spread != self.setup.jfets);
-        spreads
+    /// The pot that is swept, if there is one.
+    fn swept(&self) -> Option<&str> {
+        match &self.prepared {
+            Some((_, Ok(prepared))) if !prepared.sweep.is_empty() => self.setup.sweep.as_deref(),
+            _ => None,
+        }
+    }
+
+    fn show_sweep_choice(&mut self, ui: &mut egui::Ui) {
+        let pots = pots(&self.circuit, &self.setup, &self.library);
+        let pots: Vec<_> = pots
+            .map(|part| {
+                (
+                    part.reference.clone(),
+                    format!("{} {}", part.reference, part.value),
+                )
+            })
+            .collect();
+        if pots.is_empty() {
+            return;
+        }
+        ui.separator();
+        let label = ui.label("Sweep");
+        let current = self.setup.sweep.as_ref();
+        let current = pots
+            .iter()
+            .find(|(reference, _)| Some(reference) == current);
+        egui::ComboBox::from_id_salt("sweep")
+            .selected_text(current.map_or("No pot", |(_, name)| name))
+            .show_ui(ui, |ui| {
+                ui.selectable_value(&mut self.setup.sweep, None, "No pot");
+                for (reference, name) in pots {
+                    ui.selectable_value(&mut self.setup.sweep, Some(reference), name);
+                }
+            })
+            .response
+            .labelled_by(label.id)
+            .on_hover_text("Shows the circuit with this pot at 0, 25, 50, 75 and 100%");
+    }
+
+    /// What the plots compare: names, colors, and the results by key. The most important
+    /// one comes first.
+    fn compared(&self, ui: &egui::Ui) -> (Vec<(String, Color32, u8)>, &Results) {
+        if let Some(pot) = self.swept() {
+            let shades = POSITIONS.into_iter().zip(plots::shades(ui));
+            let names = shades.map(|(key, color)| (format!("{pot} at {key}%"), color, key));
+            return (names.collect(), &self.sweep.results);
+        }
+        let names = spreads(self.setup.jfets)
+            .into_iter()
+            .zip(plots::palette(ui))
+            .map(|(spread, color)| (spread.name().to_owned(), color, spread as u8));
+        (names.collect(), &self.main.results)
     }
 
     fn show_response(&self, ui: &mut egui::Ui) {
-        let curves: Vec<Curve> = self
-            .spreads()
+        let (compared, results) = self.compared(ui);
+        let (curves, colors): (Vec<Curve>, Vec<Color32>) = compared
             .into_iter()
-            .filter_map(|spread| {
-                Some(Curve {
-                    name: spread.name().to_owned(),
-                    points: self.results.response.get(&(spread as u8))?.clone(),
-                })
+            .filter_map(|(name, color, key)| {
+                let points = results.response.get(&key)?.clone();
+                Some((Curve { name, points }, color))
             })
-            .collect();
+            .unzip();
         if !curves.is_empty() {
             let height = ui.available_height().max(100.0);
-            plots::show_response(ui, "simulation", &curves, height);
+            plots::show_response(ui, "simulation", &curves, &colors, height);
         }
     }
 
     fn show_waveform(&self, ui: &mut egui::Ui) {
-        let mut lines: Vec<(String, &Waveform)> = vec![];
-        for spread in self.spreads() {
-            if let Some([input, output]) = self.results.waves.get(&(spread as u8)) {
-                let is_main = spread == self.setup.jfets;
-                let name = if self.results.waves.len() > 1 {
-                    format!("Output, {}", spread.name().to_lowercase())
-                } else {
-                    "Output".to_owned()
-                };
-                lines.push((name, output));
-                if is_main && self.show_input {
-                    lines.push(("Input".to_owned(), input));
+        let gray = ui.visuals().weak_text_color();
+        let (compared, results) = self.compared(ui);
+        let mut lines: Vec<(String, Color32, &Waveform)> = vec![];
+        for (name, color, key) in compared {
+            if let Some(waves) = results.waves.get(&key) {
+                if lines.is_empty() && self.show_input {
+                    lines.push(("Input".to_owned(), gray, &waves.input));
                 }
+                let name = match (self.swept(), results.waves.len()) {
+                    (Some(_), _) => name,
+                    (None, 1) => "Output".to_owned(),
+                    (None, _) => format!("Output, {}", name.to_lowercase()),
+                };
+                lines.push((name, color, &waves.output));
             }
         }
         if lines.is_empty() {
             return;
         }
-        let colors = plots::palette(ui);
-        let gray = ui.visuals().weak_text_color();
         let mut plot = Plot::new("simulation-waveform")
             .height(ui.available_height().max(100.0))
             .allow_zoom(false)
@@ -731,33 +793,26 @@ impl Simulator {
                 ))
             });
         if lines.len() > 1 {
-            plot = plot.legend(Legend::default().position(Corner::RightTop));
+            plot = plot.legend(
+                Legend::default()
+                    .follow_insertion_order(true)
+                    .position(Corner::RightTop),
+            );
         }
         plot.show(ui, |plot| {
-            let mut colors = colors.into_iter();
-            let colored: Vec<_> = lines
-                .iter()
-                .map(|(name, wave)| match name.as_str() {
-                    "Input" => (name, wave, gray),
-                    _ => (name, wave, colors.next().unwrap_or(gray)),
-                })
-                .collect();
             // The first one is the most important, so it's drawn last, on top.
-            for (name, wave, color) in colored.into_iter().rev() {
+            for (name, color, wave) in lines.iter().rev() {
                 let points: PlotPoints = wave.points.iter().map(|[t, v]| [t * 1e3, *v]).collect();
-                plot.line(Line::new(name.clone(), points).color(color).width(2.0));
+                plot.line(Line::new(name.clone(), points).color(*color).width(2.0));
             }
         });
     }
 
     fn show_distortion(&self, ui: &mut egui::Ui) {
-        let Some([_, output]) = self.results.waves.get(&(self.setup.jfets as u8)) else {
+        let Some(waves) = self.main.results.waves.get(&(self.setup.jfets as u8)) else {
             return;
         };
-        let Some(netlist) = &self.simulated else {
-            return;
-        };
-        let Some(found) = output.distortion(netlist.frequency) else {
+        let Some(found) = &waves.distortion else {
             ui.label("No signal reaches the output.");
             return;
         };
@@ -766,7 +821,7 @@ impl Simulator {
             ui.strong(percent(found.total()));
             ui.separator();
             ui.label("Output");
-            let [low, high] = output.range();
+            let [low, high] = waves.output.range();
             ui.strong(format!(
                 "{} peak to peak",
                 units::format(high - low, units::VOLT)
@@ -801,19 +856,49 @@ impl Simulator {
                 );
             });
     }
-}
 
-impl Results {
-    fn keep_only(&mut self, spread: u8) {
-        self.bias.retain(|key, _| *key == spread);
-        self.response.retain(|key, _| *key == spread);
-        self.waves.retain(|key, _| *key == spread);
-    }
-
-    fn forget(&mut self, spread: u8) {
-        self.bias.remove(&spread);
-        self.response.remove(&spread);
-        self.waves.remove(&spread);
+    fn show_distortion_sweep(&self, ui: &mut egui::Ui) {
+        let results = &self.sweep.results;
+        let points: Vec<[f64; 2]> = results
+            .waves
+            .iter()
+            .filter_map(|(key, waves)| {
+                let total = waves.distortion.as_ref()?.total();
+                Some([f64::from(*key), total * 100.0])
+            })
+            .collect();
+        if points.is_empty() {
+            if !self.sweep.is_running() {
+                ui.label("No signal reaches the output.");
+            }
+            return;
+        }
+        let color = plots::palette(ui)[0];
+        let pot = self.swept().unwrap_or_default();
+        Plot::new("simulation-distortion-sweep")
+            .height(ui.available_height().max(100.0))
+            .allow_zoom(false)
+            .allow_drag(false)
+            .allow_scroll(false)
+            .allow_boxed_zoom(false)
+            .include_x(0.0)
+            .include_x(100.0)
+            .include_y(0.0)
+            .x_axis_label(format!("{pot} (%)"))
+            .y_axis_label("Total harmonic distortion (%)")
+            .label_formatter(|position| {
+                let (HoverPosition::NearDataPoint { position, .. }
+                | HoverPosition::Elsewhere { position }) = position;
+                Some(format!(
+                    "At {:.0}%\n{:.2}% distortion",
+                    position.x, position.y
+                ))
+            })
+            .show(ui, |plot| {
+                let line = PlotPoints::from(points.clone());
+                plot.line(Line::new("Distortion", line).color(color).width(2.0));
+                plot.points(Points::new("", points).color(color).radius(4.0));
+            });
     }
 }
 

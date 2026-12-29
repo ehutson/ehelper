@@ -1,5 +1,6 @@
 //! Runs the installed ngspice and reads what it calculated.
 
+use std::fmt::Write;
 use std::fs::{self, File};
 use std::io;
 use std::path::Path;
@@ -13,10 +14,18 @@ use eda_view::vector::NetId;
 
 use super::models::Spread;
 use super::netlist::Netlist;
+use super::recording::{RATE, resample};
 use super::results::{Bias, Waveform};
 
 /// A pedal takes a tenth of a second. After this it isn't going to work.
 const LIMIT: Duration = Duration::from_secs(20);
+
+/// A pedal takes about two seconds for each second of a recording.
+const RECORDING_LIMIT: Duration = Duration::from_secs(300);
+
+/// Samples per second in ngspice. Clipping makes high harmonics, which would come back as
+/// false notes at the usual rate.
+const FINE_RATE: f64 = 4.0 * RATE as f64;
 
 /// Periods that are kept, after the circuit has settled.
 pub const PERIODS: u32 = 5;
@@ -29,8 +38,8 @@ pub enum Error {
     CannotStart(String),
     #[error("ngspice found no answer: {0}")]
     Failed(String),
-    #[error("ngspice took more than {} seconds", LIMIT.as_secs())]
-    TooSlow,
+    #[error("ngspice took more than {} seconds", .0.as_secs())]
+    TooSlow(Duration),
     /// Another simulation took over.
     #[error("Stopped")]
     Stopped,
@@ -66,7 +75,8 @@ pub fn bias_and_response(
         "op\nwrite op.raw\nac dec 40 10 40k\nwrite ac.raw v(n{})\n",
         netlist.output
     );
-    let folder = run(netlist.deck(spread), &commands, &["op.raw", "ac.raw"], stop)?;
+    let deck = netlist.sine() + netlist.deck(spread);
+    let folder = run(&deck, &commands, &["op.raw", "ac.raw"], None, stop)?;
     let op = Raw::read(&folder.path().join("op.raw"))?;
     let mut bias: Bias = op
         .names
@@ -99,7 +109,8 @@ pub fn waveforms(netlist: &Netlist, spread: Spread, stop: &Stop) -> Result<[Wave
     let commands = format!(
         "tran {step:e} {end:e} {settling:e} {step:e}\nwrite tran.raw v(n{input}) v(n{output})\n"
     );
-    let folder = run(netlist.deck(spread), &commands, &["tran.raw"], stop)?;
+    let deck = netlist.sine() + netlist.deck(spread);
+    let folder = run(&deck, &commands, &["tran.raw"], None, stop)?;
     let raw = Raw::read(&folder.path().join("tran.raw"))?;
     let wave = |net: NetId| {
         let column = raw
@@ -118,11 +129,66 @@ pub fn waveforms(netlist: &Netlist, spread: Spread, stop: &Stop) -> Result<[Wave
     }
 }
 
-/// Runs the commands and returns the folder with the files they wrote.
+/// Sends a recording through the circuit. Takes volts at [`RATE`] and returns the same.
+pub fn play_through(
+    netlist: &Netlist,
+    spread: Spread,
+    volts: &[f32],
+    stop: &Stop,
+) -> Result<Vec<f32>, Error> {
+    let fine = resample(volts, f64::from(RATE), FINE_RATE);
+    let mut signal = String::with_capacity(fine.len() * 26);
+    for (i, volts) in fine.iter().enumerate() {
+        let _ = writeln!(signal, "{:.9} {volts:.6e}", i as f64 / FINE_RATE);
+    }
+    let deck = format!(
+        "Asignal %vd([signal 0]) recording\n\
+         .model recording filesource(file=\"signal\" amploffset=[0] amplscale=[1])\n{}",
+        netlist.deck(spread)
+    );
+    let step = 1.0 / FINE_RATE;
+    let end = fine.len() as f64 * step;
+    let output = netlist.output;
+    // Only the output is kept, because everything would take gigabytes.
+    let commands = format!(
+        "save v(n{output})\ntran {step:e} {end:e} 0 {step:e}\nwrite tran.raw v(n{output})\n"
+    );
+    let folder = run(&deck, &commands, &["tran.raw"], Some(&signal), stop)?;
+    let raw = Raw::read(&folder.path().join("tran.raw"))?;
+    let [times, found] = &raw.columns[..] else {
+        return Err(Error::Failed("the output is missing".to_owned()));
+    };
+    if times.last().is_none_or(|last| last[0] < end - 0.01) {
+        return Err(Error::Failed("it stopped early".to_owned()));
+    }
+    // ngspice chooses its own steps, so this puts them back on a grid.
+    let mut at = 0;
+    let even: Vec<f32> = (0..fine.len())
+        .map(|i| {
+            let time = i as f64 * step;
+            while at + 2 < times.len() && times[at + 1][0] < time {
+                at += 1;
+            }
+            let next = (at + 1).min(times.len() - 1);
+            let length = times[next][0] - times[at][0];
+            let share = if length > 0.0 {
+                ((time - times[at][0]) / length).clamp(0.0, 1.0)
+            } else {
+                0.0
+            };
+            (found[at][0] + (found[next][0] - found[at][0]) * share) as f32
+        })
+        .collect();
+    Ok(resample(&even, FINE_RATE, f64::from(RATE)))
+}
+
+/// Runs the commands and returns the folder with the files they wrote. A recording goes
+/// into a file called `signal`.
 fn run(
     deck: &str,
     commands: &str,
     expected: &[&str],
+    recording: Option<&str>,
     stop: &Stop,
 ) -> Result<tempfile::TempDir, Error> {
     let folder = tempfile::tempdir()?;
@@ -130,13 +196,22 @@ fn run(
     // ngspice reads this before its own settings in the home folder. Makers write their
     // models for PSpice and LTspice.
     fs::write(path(".spiceinit"), "set ngbehavior=ltpsa\n")?;
+    let (limit, options) = match recording {
+        // ngspice takes three times as many steps without `xtrtol` when it reads a file.
+        // Compared with stricter options, the difference is 60 dB below the output.
+        Some(_) => (RECORDING_LIMIT, "reltol=1e-3 chgtol=1e-12 xtrtol=7"),
+        None => (LIMIT, "reltol=1e-4"),
+    };
     fs::write(
         path("circuit.cir"),
         format!(
-            "* ehelper\n{deck}.options rshunt=1e12 reltol=1e-4\n\
+            "* ehelper\n{deck}.options rshunt=1e12 {options}\n\
              .control\nset filetype=binary\n{commands}.endc\n.end\n"
         ),
     )?;
+    if let Some(recording) = recording {
+        fs::write(path("signal"), recording)?;
+    }
     let log = File::create(path("log"))?;
     let child = Command::new("ngspice")
         .args(["-b", "circuit.cir"])
@@ -149,7 +224,7 @@ fn run(
             io::ErrorKind::NotFound => Error::NotInstalled,
             _ => error.into(),
         })?;
-    wait(child, stop)?;
+    wait(child, limit, stop)?;
     if expected.iter().any(|name| !path(name).exists()) {
         let log = fs::read(path("log")).unwrap_or_default();
         return Err(Error::Failed(reason(&String::from_utf8_lossy(&log))));
@@ -157,7 +232,7 @@ fn run(
     Ok(folder)
 }
 
-fn wait(mut child: Child, stop: &Stop) -> Result<(), Error> {
+fn wait(mut child: Child, limit: Duration, stop: &Stop) -> Result<(), Error> {
     let start = Instant::now();
     loop {
         if child.try_wait()?.is_some() {
@@ -165,8 +240,8 @@ fn wait(mut child: Child, stop: &Stop) -> Result<(), Error> {
         }
         let result = if stop.is_stopped() {
             Err(Error::Stopped)
-        } else if start.elapsed() > LIMIT {
-            Err(Error::TooSlow)
+        } else if start.elapsed() > limit {
+            Err(Error::TooSlow(limit))
         } else {
             thread::sleep(Duration::from_millis(3));
             continue;
