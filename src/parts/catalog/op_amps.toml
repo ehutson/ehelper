@@ -77,7 +77,7 @@ pins = ["1OUT", "1IN−", "1IN+", "V−", "2IN+", "2IN−", "2OUT", "V+"]
 
 [[part]]
 name = "RC4558"
-aliases = ["JRC4558", "NJM4558", "4558D"]
+aliases = ["JRC4558", "NJM4558", "4558", "4558D"]
 kind = "Dual op-amp, bipolar input"
 notes = ["These values are for TI's RC4558. The JRC4558 and NJM4558 use the same pin order, but have their own datasheet."]
 [[part.datasheet]]

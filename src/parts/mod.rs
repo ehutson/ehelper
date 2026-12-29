@@ -192,6 +192,23 @@ impl Part {
             .map(|number| simplify(number))
     }
 
+    /// The numbers to offer when it isn't known which one is meant.
+    pub fn main_numbers(&self) -> Vec<&str> {
+        // An entry for several parts, such as "BC546 to BC550", has a name that isn't a number.
+        if !self.name.contains(' ') {
+            return vec![&self.name];
+        }
+        let is_variant = |alias: &str| {
+            let mut others = self.aliases.iter();
+            others.any(|other| other != alias && alias.contains(other.as_str()))
+        };
+        self.aliases
+            .iter()
+            .map(String::as_str)
+            .filter(|alias| !is_variant(alias))
+            .collect()
+    }
+
     /// How well the part fits a simplified search. Lower is better.
     fn rank(&self, wanted: &str, words: &str) -> Option<u8> {
         let by_number = self
@@ -218,6 +235,17 @@ impl Part {
                 .then_some(4)
         })
     }
+}
+
+/// The part with this exact number, with or without a maker's suffix.
+pub fn find(number: &str) -> Option<&'static Part> {
+    let wanted = simplify(number);
+    let fits = |part: &&Part, fit: fn(&str, &str) -> bool| {
+        part.numbers().any(|number| fit(&wanted, &number))
+    };
+    ALL.iter()
+        .find(|part| fits(part, |wanted, number| wanted == number))
+        .or_else(|| ALL.iter().find(|part| fits(part, is_suffixed)))
 }
 
 /// True when `wanted` is `number` with a maker's suffix, such as TL072CP for TL072.
@@ -323,6 +351,22 @@ mod tests {
         assert!(names("zzz").is_empty());
         assert!(names("--").is_empty());
         assert_eq!(search(" ").len(), ALL.len());
+    }
+
+    #[test]
+    fn offers_the_numbers_an_entry_covers() {
+        let numbers = |name| find(name).unwrap().main_numbers();
+        assert_eq!(numbers("TL072CP"), ["TL072"]);
+        assert_eq!(numbers("1N5818"), ["1N5817", "1N5818", "1N5819"]);
+        assert_eq!(numbers("TIP41C"), ["TIP41", "TIP42"]);
+        for part in ALL.iter() {
+            assert!(!part.main_numbers().is_empty(), "{}", part.name);
+            for number in part.main_numbers() {
+                assert!(std::ptr::eq(find(number).unwrap(), part), "{number}");
+            }
+        }
+        assert!(find("").is_none());
+        assert!(find("BC5").is_none());
     }
 
     /// The classic mix-ups, where a mistake in the list would do damage.

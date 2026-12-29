@@ -2,7 +2,9 @@
 
 use eframe::egui::{self, RichText};
 
-use super::{ALL, Datasheet, Part, PinSource, drawing, search};
+use super::{ALL, Datasheet, Part, PinSource, drawing, find, search};
+use crate::inventory::ui::show_level;
+use crate::inventory::{Entry, Stock};
 
 pub struct PartsPage {
     query: String,
@@ -19,7 +21,12 @@ impl Default for PartsPage {
 }
 
 impl PartsPage {
-    pub fn show(&mut self, ui: &mut egui::Ui) {
+    pub fn open(&mut self, part: &'static Part) {
+        self.query.clear();
+        self.selected = part;
+    }
+
+    pub fn show(&mut self, ui: &mut egui::Ui, stock: &mut Stock) {
         egui::Panel::left("part-list")
             .default_size(300.0)
             .show(ui, |ui| self.show_search(ui));
@@ -27,8 +34,34 @@ impl PartsPage {
             egui::ScrollArea::vertical()
                 .id_salt(&self.selected.name)
                 .auto_shrink(false)
-                .show(ui, |ui| show_part(ui, self.selected));
+                .show(ui, |ui| {
+                    ui.heading(&self.selected.name);
+                    ui.label(&self.selected.kind);
+                    ui.add_space(8.0);
+                    self.show_stock(ui, stock);
+                    show_part(ui, self.selected);
+                });
         });
+    }
+
+    /// The versions in your parts, and the one searched for or else all that are on this page.
+    fn show_stock(&self, ui: &mut egui::Ui, stock: &mut Stock) {
+        let mut entries = stock.versions(self.selected);
+        let is_searched = find(&self.query).is_some_and(|part| std::ptr::eq(part, self.selected));
+        let numbers = if is_searched {
+            vec![self.query.trim()]
+        } else {
+            self.selected.main_numbers()
+        };
+        for entry in numbers.into_iter().filter_map(Entry::read) {
+            if !entries.contains(&entry) {
+                entries.push(entry);
+            }
+        }
+        for entry in &entries {
+            show_level(ui, stock, entry);
+        }
+        ui.add_space(8.0);
     }
 
     fn show_search(&mut self, ui: &mut egui::Ui) {
@@ -94,9 +127,6 @@ impl PartsPage {
 }
 
 fn show_part(ui: &mut egui::Ui, part: &Part) {
-    ui.heading(&part.name);
-    ui.label(&part.kind);
-    ui.add_space(8.0);
     if let Some(package) = part.conflicting_package() {
         let warning = format!(
             "The {} pin order isn't the same for every version below. Match the full part number and the maker.",
