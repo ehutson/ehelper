@@ -649,7 +649,7 @@ impl Simulator {
             ui.colored_label(ui.visuals().error_fg_color, error.to_string());
             if *error == Error::NotInstalled {
                 const COMMAND: &str = "sudo apt install ngspice";
-                ui.label("The app needs it to simulate. Install it in a terminal with:");
+                ui.label("The app needs it to simulate. Install it on the Updates page, or in a terminal with:");
                 ui.horizontal(|ui| {
                     ui.code(COMMAND);
                     if ui.button("Copy").clicked() {

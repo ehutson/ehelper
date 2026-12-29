@@ -12,3 +12,4 @@ mod plots;
 pub mod projects;
 pub mod simulation;
 pub mod units;
+pub mod updates;
