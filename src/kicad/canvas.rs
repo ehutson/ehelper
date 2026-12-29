@@ -20,6 +20,8 @@ use super::{LayerMesh, page_of, tessellate};
 
 /// KiCad's own background for boards.
 const BOARD: Color32 = Color32::from_rgb(0, 16, 35);
+/// Behind what is written on a drawing.
+const LABEL: Color32 = Color32::from_rgb(40, 70, 130);
 /// Points around a drawing that fills the view.
 const PADDING: f64 = 16.0;
 /// Points per millimetre.
@@ -214,6 +216,19 @@ impl Canvas {
             (point, 4.0 / self.view.scale)
         });
         (response, pointer)
+    }
+
+    /// Writes on top of the drawing, at places on the page.
+    pub fn show_labels(&self, ui: &egui::Ui, rect: Rect, labels: &[(Point, String)]) {
+        let painter = ui.painter_at(rect);
+        let font = egui::FontId::proportional(12.0);
+        for (point, text) in labels {
+            let galley = painter.layout_no_wrap(text.clone(), font.clone(), Color32::WHITE);
+            let middle = self.on_screen(rect, *point);
+            let back = Rect::from_center_size(middle, galley.size() + Vec2::new(8.0, 2.0));
+            painter.rect_filled(back, CornerRadius::same(3), LABEL);
+            painter.galley(back.min + Vec2::new(4.0, 1.0), galley, Color32::WHITE);
+        }
     }
 
     fn place(&mut self, contents: &Contents, size: Vec2) {

@@ -76,6 +76,13 @@ pub fn load(path: &Path, folder: &Path) -> Result<Drawing, LoadError> {
 }
 
 impl Drawing {
+    /// The schematic that all the sheets belong to, or the board.
+    pub fn root(&self) -> &Path {
+        self.sources
+            .first()
+            .map_or(Path::new(""), |source| &source.path)
+    }
+
     pub fn is_outdated(&self) -> bool {
         self.sources
             .iter()

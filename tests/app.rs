@@ -214,18 +214,7 @@ fn a_schematic_shows_its_parts_and_connections() {
     let clear = egui::pos2(500.0, 780.0);
     let middle = egui::pos2(720.0, 465.0);
     for (at, selected) in [(clear, false), (middle, true)] {
-        app.hover_at(at);
-        app.run_steps(1);
-        for pressed in [true, false] {
-            app.event(egui::Event::PointerButton {
-                pos: at,
-                button: egui::PointerButton::Primary,
-                pressed,
-                modifiers: egui::Modifiers::NONE,
-            });
-            app.run_steps(1);
-        }
-        app.run_steps(3);
+        click_at(&mut app, at);
         assert_eq!(app.query_by_label("1u").is_some(), selected, "at {at}");
     }
 
@@ -261,6 +250,84 @@ fn a_board_hides_layers_and_a_damaged_one_says_so() {
     assert!(shown(&app, "F.Cu") && !shown(&app, "B.Cu"));
     find_in_drawing(&mut app, "u1");
     assert!(app.query_by_label("Front of the board").is_some());
+}
+
+fn click_at(window: &mut Window, at: egui::Pos2) {
+    window.hover_at(at);
+    window.run_steps(1);
+    for pressed in [true, false] {
+        window.event(egui::Event::PointerButton {
+            pos: at,
+            button: egui::PointerButton::Primary,
+            pressed,
+            modifiers: egui::Modifiers::NONE,
+        });
+        window.run_steps(1);
+    }
+    window.run_steps(3);
+}
+
+/// Needs ngspice installed.
+#[test]
+fn a_pedal_is_simulated_and_remembers_its_settings() {
+    let (data, folder) = (tempfile::tempdir().unwrap(), tempfile::tempdir().unwrap());
+    let drive = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/simulation/drive");
+    for name in ["drive.kicad_pro", "drive.kicad_sch"] {
+        fs::copy(drive.join(name), folder.path().join(name)).unwrap();
+    }
+    let open = |app: &mut Window| {
+        wait_for(app, "drive.kicad_sch");
+        click(app, "drive.kicad_sch");
+        wait_for(app, "Simulate");
+        click(app, "Simulate");
+        click(app, "Distortion");
+        wait_for(app, "Total harmonic distortion");
+    };
+    let knob = |app: &Window| {
+        let sliders = app.query_all_by_role(Role::Slider);
+        let values: Vec<_> = sliders
+            .map(|s| s.accesskit_node().numeric_value())
+            .collect();
+        values
+    };
+    let mut app = window(data.path());
+    add_project(&mut app, folder.path(), "Drive");
+    open(&mut app);
+    assert_eq!(knob(&app), [Some(50.0), Some(50.0)]);
+    // The JFET has three versions, and the level is a field that can be wrong.
+    assert!(app.query_by_label("Typical").is_some());
+    type_into(&mut app, "Level", "loud");
+    assert!(app.query_by_label("Level: “loud” isn't a value").is_some());
+    assert!(app.query_by_label("Total harmonic distortion").is_none());
+    type_into(&mut app, "Level", "10m");
+    wait_for(&mut app, "Total harmonic distortion");
+    click(&mut app, "High");
+
+    drop(app);
+    let mut app = window(data.path());
+    click(&mut app, "Drive");
+    open(&mut app);
+    let level = app.get_by_role_and_label(Role::TextInput, "Level");
+    assert_eq!(level.accesskit_node().value().as_deref(), Some("10m"));
+}
+
+#[test]
+fn a_part_without_a_model_is_asked_about() {
+    let (data, folder) = (tempfile::tempdir().unwrap(), tempfile::tempdir().unwrap());
+    copy_pedal(folder.path());
+    let mut app = window(data.path());
+    add_project(&mut app, folder.path(), "Boost");
+    wait_for(&mut app, "pedal.kicad_sch");
+    click(&mut app, "pedal.kicad_sch");
+    wait_for(&mut app, "Simulate");
+    click(&mut app, "Simulate");
+    assert!(app.query_by_label("There is no model for “4013”").is_some());
+    app.get_by_role(Role::ComboBox).click();
+    app.run_steps(3);
+    click(&mut app, "Leave it out");
+    assert!(app.query_by_label("There is no model for “4013”").is_none());
+    click(&mut app, "Waveform");
+    assert!(app.query_by_label("Show the input").is_some());
 }
 
 #[test]

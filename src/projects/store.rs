@@ -1,11 +1,13 @@
 //! Projects and their saved calculations in the database.
 
 use std::path::{Path, PathBuf};
+use std::rc::Rc;
 
 use rusqlite::{Connection, ErrorCode, params};
 use thiserror::Error;
 
 use crate::calculators::{Inputs, ResultLine};
+use crate::simulation::saved::Saved;
 
 #[derive(Debug, Error)]
 pub enum StoreError {
@@ -55,12 +57,19 @@ pub struct Draft<'a> {
 }
 
 pub struct Store {
-    connection: Connection,
+    connection: Rc<Connection>,
 }
 
 impl Store {
     pub fn new(connection: Connection) -> Self {
-        Self { connection }
+        Self {
+            connection: Rc::new(connection),
+        }
+    }
+
+    /// What simulations keep, in the same database.
+    pub fn simulations(&self) -> Saved {
+        Saved::new(self.connection.clone())
     }
 
     pub fn projects(&self) -> Result<Vec<Project>> {

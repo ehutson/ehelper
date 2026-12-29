@@ -1,17 +1,22 @@
 //! Shows a schematic or board inside a project.
 
-use std::collections::HashSet;
+use std::collections::{HashMap, HashSet};
 use std::path::{Path, PathBuf};
 use std::sync::mpsc::{self, Receiver, TryRecvError};
 use std::thread;
 
-use eda_view::vector::{BBox, GroupId, Layer, LayerKind, NetId, Scene, Side, schematic};
+use eda_view::vector::{
+    BBox, GroupId, Layer, LayerKind, NetId, Point, Prim, Role, Scene, Side, schematic,
+};
 use eframe::egui::{self, Color32, RichText};
 
 use super::canvas::{Canvas, Contents, Fit, Meshes};
 use super::details::{self, Index, Selection, Target};
 use super::picture::{self, Picture};
 use super::{Drawing, Kind, page_of, prop};
+use crate::simulation::circuit::Circuit;
+use crate::simulation::saved::Saved;
+use crate::simulation::ui::Simulator;
 
 /// Seconds between looks at the files, to notice when KiCad saves them.
 const CHECK_INTERVAL: f64 = 2.0;
@@ -31,6 +36,12 @@ pub struct Viewer {
     search: String,
     /// Names of layers that aren't shown.
     hidden: HashSet<String>,
+    simulations: Saved,
+    /// Made when the user first simulates this schematic.
+    simulator: Option<Simulator>,
+    is_simulating: bool,
+    /// Shows the details while simulating.
+    show_details: bool,
 }
 
 /// A drawing with all the work that doesn't need the screen done.
@@ -39,6 +50,8 @@ struct Loaded {
     index: Index,
     meshes: Meshes,
     pictures: Vec<Picture>,
+    /// For each page, a place on every net to write its voltage.
+    net_places: Vec<(String, NetId, Point)>,
 }
 
 impl Loaded {
@@ -54,6 +67,7 @@ impl Loaded {
             }
         }
         Ok(Self {
+            net_places: net_places(&drawing.scene),
             index: Index::new(&drawing.scene),
             meshes: Meshes::new(&drawing.scene),
             pictures,
@@ -64,7 +78,7 @@ impl Loaded {
 
 impl Viewer {
     /// Starts to read a file. `folder` is the project it is in.
-    pub fn open(ctx: &egui::Context, path: &Path, folder: &Path) -> Self {
+    pub fn open(ctx: &egui::Context, path: &Path, folder: &Path, simulations: Saved) -> Self {
         let mut viewer = Self {
             path: path.to_owned(),
             folder: folder.to_owned(),
@@ -77,6 +91,10 @@ impl Viewer {
             selection: None,
             search: String::new(),
             hidden: HashSet::new(),
+            simulations,
+            simulator: None,
+            is_simulating: false,
+            show_details: false,
         };
         viewer.load(ctx);
         viewer
@@ -136,6 +154,9 @@ impl Viewer {
             let hidden = scene.layers.iter().filter(|layer| !layer.visible);
             self.hidden = hidden.map(|layer| layer.name.clone()).collect();
         }
+        if let Some(simulator) = &mut self.simulator {
+            simulator.set_circuit(Circuit::from_scene(scene));
+        }
         self.loaded = Some(loaded);
     }
 
@@ -182,10 +203,25 @@ impl Viewer {
                 self.load(ui.ctx());
             }
         }
-        if self.loaded.is_some() {
-            egui::Panel::right("kicad-details")
-                .default_size(230.0)
-                .show(ui, |ui| self.show_side(ui));
+        if let Some(loaded) = &self.loaded {
+            if self.is_simulating {
+                let simulator = self.simulator.get_or_insert_with(|| {
+                    let circuit = Circuit::from_scene(&loaded.drawing.scene);
+                    Simulator::new(self.simulations.clone(), loaded.drawing.root(), circuit)
+                });
+                simulator.update(ui.ctx());
+                egui::Panel::bottom("simulation-results")
+                    .resizable(true)
+                    .default_size(270.0)
+                    .show(ui, |ui| simulator.show_results(ui));
+                egui::Panel::right("simulation")
+                    .default_size(300.0)
+                    .show(ui, |ui| self.show_simulation_side(ui));
+            } else {
+                egui::Panel::right("kicad-details")
+                    .default_size(230.0)
+                    .show(ui, |ui| self.show_side(ui));
+            }
             egui::CentralPanel::default()
                 .frame(egui::Frame::NONE)
                 .show(ui, |ui| self.show_canvas(ui));
@@ -196,6 +232,22 @@ impl Viewer {
             });
         }
         open_externally
+    }
+
+    fn show_simulation_side(&mut self, ui: &mut egui::Ui) {
+        ui.add_space(4.0);
+        ui.horizontal(|ui| {
+            ui.selectable_value(&mut self.show_details, false, "Simulation");
+            ui.selectable_value(&mut self.show_details, true, "Details");
+        });
+        if self.show_details {
+            self.show_side(ui);
+        } else if let Some(simulator) = &mut self.simulator {
+            egui::ScrollArea::vertical()
+                .id_salt("simulation")
+                .auto_shrink(false)
+                .show(ui, |ui| simulator.show_settings(ui));
+        }
     }
 
     fn show_view_buttons(&mut self, ui: &mut egui::Ui) {
@@ -213,6 +265,7 @@ impl Viewer {
                 if ui.button("Whole sheet").clicked() {
                     self.canvas.fit(Fit::WholeSheet);
                 }
+                ui.toggle_value(&mut self.is_simulating, "Simulate");
             }
             Some(Kind::Board) => {
                 ui.toggle_value(&mut self.canvas.flipped, "From the back");
@@ -237,6 +290,19 @@ impl Viewer {
         let target = self.selection.as_ref().map(|s| s.target);
         let (response, pointer) = self.canvas.show(ui, &contents, target);
 
+        if let Some(simulator) = self.simulator.as_ref().filter(|_| self.is_simulating) {
+            let labels: Vec<(Point, String)> = loaded
+                .net_places
+                .iter()
+                .filter(|(page, ..)| *page == self.page)
+                .filter_map(|(_, net, place)| Some((*place, simulator.label(*net)?)))
+                .collect();
+            self.canvas.show_labels(ui, response.rect, &labels);
+            if simulator.is_picking() && response.hovered() {
+                ui.ctx().set_cursor_icon(egui::CursorIcon::Crosshair);
+            }
+        }
+
         let under = pointer.and_then(|(point, reach)| {
             loaded.index.pick(scene, &self.page, point, reach, |item| {
                 self.canvas.order(scene.layer(item.layer)?, &self.hidden)
@@ -260,6 +326,11 @@ impl Viewer {
         }
         if response.clicked() {
             self.selection.clone_from(&under);
+            if let Some(simulator) = self.simulator.as_mut().filter(|_| self.is_simulating)
+                && let Some(Target::Net(net)) = under.as_ref().map(|s| s.target)
+            {
+                simulator.pick(net);
+            }
         }
         if let Some(under) = under
             && !response.dragged()
@@ -411,6 +482,30 @@ impl Viewer {
             self.open_page(page);
         }
     }
+}
+
+/// The middle of the longest wire of every net, on each page.
+fn net_places(scene: &Scene) -> Vec<(String, NetId, Point)> {
+    let mut longest: HashMap<(&str, NetId), (f64, Point)> = HashMap::new();
+    for item in scene.items.iter().filter(|item| item.role == Role::Wire) {
+        let (Some(net), Prim::Polyline { points, .. }) = (item.net, &item.prim) else {
+            continue;
+        };
+        for ends in points.windows(2) {
+            let [[x1, y1], [x2, y2]] = [ends[0], ends[1]];
+            let length = (x2 - x1).hypot(y2 - y1);
+            let best = longest.entry((page_of(item), net)).or_default();
+            if length > best.0 {
+                *best = (length, [(x1 + x2) / 2.0, (y1 + y2) / 2.0]);
+            }
+        }
+    }
+    let mut places: Vec<(String, NetId, Point)> = longest
+        .into_iter()
+        .map(|((page, net), (_, place))| (page.to_owned(), net, place))
+        .collect();
+    places.sort_by(|a, b| (&a.0, a.1).cmp(&(&b.0, b.1)));
+    places
 }
 
 /// Finds a part, sheet or net again after the file was read again.

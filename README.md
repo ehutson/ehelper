@@ -4,6 +4,7 @@ A native desktop workbench for electronics projects on Ubuntu, focused on guitar
 
 - **Projects:** point it at a folder you already have. It lists the files by kind, shows images, edits Markdown notes with a preview, edits CSV files in a grid, and opens everything else in its own app. The arrow keys move through the files.
 - **KiCad schematics and boards:** view them in the app without KiCad installed. Click a part or a connection to see what it is and light up its whole net, search for either, go through the sheets, and switch board layers on and off. The view follows the file when KiCad saves it.
+- **Simulation:** press Simulate beside a schematic to see DC voltages on the drawing, and its frequency response, waveform and distortion. Set the supply, signal and pots, and pick another input or output by clicking a wire. KiCad isn't needed and the schematic isn't changed. It uses [ngspice](https://ngspice.sourceforge.io).
 - **Calculators:** op-amp, transistor and JFET stages, RC filters, Big Muff, Fender/Marshall/Vox and Baxandall tone controls, dividers, LED resistors, power supplies, power amps and heatsinks, levels, and standard values. Those about a circuit draw it with your values. Results can be saved to a project and reopened.
 - **Look up parts:** pin orders, key values and datasheets for common pedal and solid-state audio parts, by number or type.
 - **Identify parts:** resistor color bands in both directions, capacitor markings, and SMD resistor codes.
@@ -22,19 +23,29 @@ sudo apt install ./target/debian/ehelper_*.deb
 
 To try it without installing, use `cargo run --release`. That needs `libxkbcommon-x11-0` on X11, which the package installs for you.
 
+Simulation needs ngspice, which is normally installed along with the package. Otherwise, use `sudo apt install ngspice`.
+
+## Simulation models
+
+The app finds a model from a part's value, such as `J201` or `TL072`, and asks about parts it doesn't know. Its own models are generic ones made from datasheet values, so they show gain, biasing and clipping, but not every detail of a real part. JFETs vary a lot, so they come in low, typical and high versions.
+
+For a closer match, add the model file from the part's maker under Models. The app only reads the model definitions in it, and never runs commands. Models set in KiCad's own simulation fields are used too.
+
+The frequency response is for a small signal that doesn't clip.
+
 ## Where things are kept
 
 | What | Where |
 | --- | --- |
 | Project files | Where they already are |
 | Notes | Markdown files in the project folder. New ones go in `notes/` |
-| Project list and saved calculations | `~/.local/share/ehelper/ehelper.db` |
+| Project list, saved calculations and simulation settings | `~/.local/share/ehelper/ehelper.db` |
 
 Removing a project from the app never deletes its folder. Set `EHELPER_DATA_DIR` to keep the database somewhere else.
 
 ## Code layout
 
-One module per feature: `projects`, `calculators`, `parts`, `identify` and `kicad`. In each, `ui.rs` draws the page, with larger pieces such as `image_view.rs`, `table_editor.rs` and `circuit_ui.rs` next to it. The other files hold logic that doesn't depend on the UI. `app.rs` connects them.
+One module per feature: `projects`, `calculators`, `parts`, `identify`, `kicad` and `simulation`. In each, `ui.rs` draws the page, with larger pieces such as `image_view.rs`, `table_editor.rs` and `circuit_ui.rs` next to it. The other files hold logic that doesn't depend on the UI. `app.rs` connects them.
 
 To add a calculator, describe its fields and formula in a new file in `src/calculators` and list it in `ALL` in `mod.rs`. The page, saving and reopening then work without more code. If it is about a circuit, add a drawing too (`circuit.rs`). The tests check that every drawing is fully connected, and that the filters and tone controls behave as drawn.
 
@@ -42,6 +53,8 @@ To add a calculator, describe its fields and formula in a new file in `src/calcu
 
 `tests/kicad.rs` compares drawings and nets with files exported by KiCad itself. After changing the project in `tests/kicad/pedal`, or to check against a newer KiCad, run `tests/kicad/export.sh`. `cargo run --release --example compare_kicad` does the same comparison for any other file.
 
+`src/simulation` reads the parts and nets of a schematic (`circuit.rs`), finds a model for each part (`matching.rs`), writes a netlist (`netlist.rs`) and runs ngspice in the background (`ngspice.rs`). To add a model, add its datasheet values to `models.toml`. `tests/simulation` checks circuits against hand calculations, and runs every built-in model.
+
 To add a part, add it to a file in `src/parts/catalog`. Pin orders and values go under the datasheet you read them from. List pins starting at pin 1, and check that the maker numbers its drawing the same way as the app's: some makers number the TO-92 from the other side. If the datasheet only shows a drawing and you took the order from KiCad, set `source = "kicad"`.
 
-Run the tests with `cargo test`. They include tests that drive the whole window without a display.
+Run the tests with `cargo test`. The simulation tests need ngspice. They include tests that drive the whole window without a display.

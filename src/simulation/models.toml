@@ -1,0 +1,503 @@
+# The models that come with the app. They are typical parts, written from datasheet
+# values: see src/parts/catalog for the datasheets of the parts listed there.
+#
+# Numbers in `names` match with or without a maker's suffix, so "TL072" covers TL072CP.
+# Capacitances are in pF, frequencies in MHz and slew rates in V/µs.
+
+# --- Bipolar transistors. `hfe` is the middle of the datasheet's range.
+# `saturation` is chosen for the usual base-emitter voltage: about 0.65 V at 1 mA for
+# small silicon parts.
+[[bjt]]
+names = ["2N3904", "MMBT3904"]
+hfe = 200
+collector_pf = 3
+emitter_pf = 6
+transition_mhz = 300
+[[bjt]]
+names = ["2N3906", "MMBT3906"]
+pnp = true
+hfe = 200
+collector_pf = 3
+emitter_pf = 8
+transition_mhz = 250
+[[bjt]]
+names = ["2N5088"]
+hfe = 520
+collector_pf = 3
+emitter_pf = 7
+transition_mhz = 100
+[[bjt]]
+names = ["2N5089"]
+hfe = 700
+collector_pf = 3
+emitter_pf = 7
+transition_mhz = 100
+[[bjt]]
+names = ["MPSA18"]
+hfe = 870
+collector_pf = 2
+emitter_pf = 6
+transition_mhz = 160
+[[bjt]]
+names = ["MPSA13", "MPSA14"]
+darlington = true
+hfe = 120
+collector_pf = 5
+emitter_pf = 10
+transition_mhz = 125
+[[bjt]]
+names = ["2N2222", "PN2222", "P2N2222"]
+hfe = 200
+saturation = 3e-14
+collector_pf = 6
+emitter_pf = 20
+transition_mhz = 300
+[[bjt]]
+names = ["2N2907", "PN2907"]
+pnp = true
+hfe = 200
+saturation = 3e-14
+collector_pf = 6
+emitter_pf = 20
+transition_mhz = 200
+[[bjt]]
+names = ["BC546A", "BC547A", "BC548A"]
+hfe = 155
+saturation = 1.6e-14
+collector_pf = 3
+emitter_pf = 9
+transition_mhz = 300
+[[bjt]]
+names = ["BC546", "BC547", "BC548", "BC549", "BC550", "BC846", "BC847", "BC848", "BC849", "BC850"]
+hfe = 300
+saturation = 1.6e-14
+collector_pf = 3
+emitter_pf = 9
+transition_mhz = 300
+[[bjt]]
+names = ["BC546C", "BC547C", "BC548C", "BC549C", "BC550C", "BC847C", "BC848C", "BC849C", "BC850C"]
+hfe = 580
+saturation = 1.6e-14
+collector_pf = 3
+emitter_pf = 9
+transition_mhz = 300
+[[bjt]]
+names = ["BC556A", "BC557A", "BC558A"]
+pnp = true
+hfe = 155
+saturation = 1.6e-14
+collector_pf = 4
+emitter_pf = 9
+transition_mhz = 150
+[[bjt]]
+names = ["BC556", "BC557", "BC558", "BC559", "BC560", "BC856", "BC857", "BC858", "BC859", "BC860"]
+pnp = true
+hfe = 300
+saturation = 1.6e-14
+collector_pf = 4
+emitter_pf = 9
+transition_mhz = 150
+[[bjt]]
+names = ["BC556C", "BC557C", "BC558C", "BC559C", "BC560C", "BC857C", "BC858C", "BC859C", "BC860C"]
+pnp = true
+hfe = 580
+saturation = 1.6e-14
+collector_pf = 4
+emitter_pf = 9
+transition_mhz = 150
+[[bjt]]
+names = ["BC337-16", "BC338-16"]
+hfe = 160
+saturation = 5e-14
+collector_pf = 10
+emitter_pf = 30
+transition_mhz = 100
+[[bjt]]
+names = ["BC337", "BC338", "BC337-25", "BC338-25"]
+hfe = 250
+saturation = 5e-14
+collector_pf = 10
+emitter_pf = 30
+transition_mhz = 100
+[[bjt]]
+names = ["BC337-40", "BC338-40"]
+hfe = 400
+saturation = 5e-14
+collector_pf = 10
+emitter_pf = 30
+transition_mhz = 100
+[[bjt]]
+names = ["BC327-16", "BC328-16"]
+pnp = true
+hfe = 160
+saturation = 5e-14
+collector_pf = 12
+emitter_pf = 30
+transition_mhz = 100
+[[bjt]]
+names = ["BC327", "BC328", "BC327-25", "BC328-25"]
+pnp = true
+hfe = 250
+saturation = 5e-14
+collector_pf = 12
+emitter_pf = 30
+transition_mhz = 100
+[[bjt]]
+names = ["BC327-40", "BC328-40"]
+pnp = true
+hfe = 400
+saturation = 5e-14
+collector_pf = 12
+emitter_pf = 30
+transition_mhz = 100
+[[bjt]]
+names = ["BC107", "BC108", "BC109"]
+hfe = 300
+saturation = 1.6e-14
+collector_pf = 4
+emitter_pf = 9
+transition_mhz = 150
+[[bjt]]
+names = ["BC107C", "BC108C", "BC109C"]
+hfe = 580
+saturation = 1.6e-14
+collector_pf = 4
+emitter_pf = 9
+transition_mhz = 150
+[[bjt]]
+names = ["2SC1815", "C1815", "KSC1815", "2SC1815Y", "C1815Y", "KSC1815Y"]
+hfe = 170
+collector_pf = 2
+emitter_pf = 8
+transition_mhz = 80
+[[bjt]]
+names = ["2SC1815GR", "C1815GR", "KSC1815GR"]
+hfe = 280
+collector_pf = 2
+emitter_pf = 8
+transition_mhz = 80
+[[bjt]]
+names = ["2N5551"]
+hfe = 140
+collector_pf = 4
+emitter_pf = 15
+transition_mhz = 100
+[[bjt]]
+names = ["2N5401"]
+pnp = true
+hfe = 120
+collector_pf = 5
+emitter_pf = 15
+transition_mhz = 100
+[[bjt]]
+names = ["BD135", "BD137", "BD139"]
+hfe = 100
+saturation = 1e-13
+collector_pf = 25
+emitter_pf = 150
+transition_mhz = 100
+[[bjt]]
+names = ["BD136", "BD138", "BD140"]
+pnp = true
+hfe = 100
+saturation = 1e-13
+collector_pf = 30
+emitter_pf = 150
+transition_mhz = 100
+[[bjt]]
+names = ["TIP41"]
+hfe = 40
+saturation = 1e-12
+collector_pf = 150
+emitter_pf = 500
+transition_mhz = 3
+[[bjt]]
+names = ["TIP42"]
+pnp = true
+hfe = 40
+saturation = 1e-12
+collector_pf = 200
+emitter_pf = 500
+transition_mhz = 3
+[[bjt]]
+names = ["TIP120", "TIP121", "TIP122"]
+darlington = true
+hfe = 50
+saturation = 1e-12
+collector_pf = 150
+emitter_pf = 500
+transition_mhz = 4
+[[bjt]]
+names = ["TIP125", "TIP126", "TIP127"]
+pnp = true
+darlington = true
+hfe = 50
+saturation = 1e-12
+collector_pf = 200
+emitter_pf = 500
+transition_mhz = 4
+[[bjt]]
+names = ["2N3055"]
+hfe = 37
+saturation = 5e-12
+collector_pf = 300
+emitter_pf = 1000
+transition_mhz = 2.5
+[[bjt]]
+names = ["MJ2955"]
+pnp = true
+hfe = 37
+saturation = 5e-12
+collector_pf = 400
+emitter_pf = 1000
+transition_mhz = 2.5
+[[bjt]]
+names = ["Germanium PNP, gain 90", "AC128", "NKT275", "OC44", "OC71", "OC75"]
+pnp = true
+hfe = 90
+saturation = 1e-6
+collector_pf = 50
+emitter_pf = 50
+transition_mhz = 1.5
+note = "Germanium parts differ a lot in gain and leakage. This one has a gain of 90."
+[[bjt]]
+names = ["Germanium NPN, gain 90", "AC127"]
+hfe = 90
+saturation = 1e-6
+collector_pf = 50
+emitter_pf = 50
+transition_mhz = 1.5
+note = "Germanium parts differ a lot in gain and leakage. This one has a gain of 90."
+
+# --- JFETs. The ranges of the drain current at zero gate voltage (mA) and of the cutoff
+# voltage (V). Low, typical and high models are made from them.
+[[jfet]]
+names = ["J201", "MMBFJ201"]
+idss_ma = [0.2, 1]
+cutoff = [0.3, 1.5]
+input_pf = 4.5
+reverse_pf = 1.3
+[[jfet]]
+names = ["2N5457", "MMBF5457"]
+idss_ma = [1, 5]
+cutoff = [0.5, 6]
+input_pf = 4.5
+reverse_pf = 1.5
+[[jfet]]
+names = ["2N5458", "MMBF5458"]
+idss_ma = [2, 9]
+cutoff = [1, 7]
+input_pf = 4.5
+reverse_pf = 1.5
+[[jfet]]
+names = ["2N5952"]
+idss_ma = [4, 8]
+cutoff = [1.3, 3.5]
+input_pf = 6
+reverse_pf = 2
+[[jfet]]
+names = ["2N3819"]
+idss_ma = [2, 20]
+cutoff = [0.5, 8]
+input_pf = 8
+reverse_pf = 4
+note = "The datasheet gives no lowest cutoff voltage. This uses 0.5 V."
+[[jfet]]
+names = ["J111", "MMBFJ111"]
+idss_ma = [20, 160]
+cutoff = [3, 10]
+input_pf = 10
+reverse_pf = 5
+note = "The highest drain current isn't in the datasheet. It follows from the on resistance."
+[[jfet]]
+names = ["J112", "MMBFJ112"]
+idss_ma = [5, 50]
+cutoff = [1, 5]
+input_pf = 10
+reverse_pf = 5
+note = "The highest drain current isn't in the datasheet. It follows from the on resistance."
+[[jfet]]
+names = ["J113", "MMBFJ113"]
+idss_ma = [2, 15]
+cutoff = [0.5, 3]
+input_pf = 10
+reverse_pf = 5
+note = "The highest drain current isn't in the datasheet. It follows from the on resistance."
+[[jfet]]
+names = ["2SK170GR", "K170GR", "LSK170A"]
+idss_ma = [2.6, 6.5]
+cutoff = [0.24, 0.6]
+input_pf = 30
+reverse_pf = 6
+[[jfet]]
+names = ["2SK170", "2SK170BL", "K170", "LSK170", "LSK170B"]
+idss_ma = [6, 12]
+cutoff = [0.55, 1.1]
+input_pf = 30
+reverse_pf = 6
+[[jfet]]
+names = ["2SK170V", "K170V", "LSK170C"]
+idss_ma = [10, 20]
+cutoff = [0.9, 1.5]
+input_pf = 30
+reverse_pf = 6
+
+# --- MOSFETs. `gain` is in A/V². The body diode is part of the model.
+[[mosfet]]
+names = ["2N7000", "2N7002"]
+threshold = 2.1
+gain = 0.2
+on_ohms = 1
+input_pf = 25
+reverse_pf = 5
+[[mosfet]]
+names = ["BS170"]
+threshold = 2
+gain = 0.2
+on_ohms = 1
+input_pf = 25
+reverse_pf = 5
+[[mosfet]]
+names = ["IRF540N"]
+threshold = 3
+gain = 13
+on_ohms = 0.03
+input_pf = 1960
+reverse_pf = 40
+[[mosfet]]
+names = ["IRF9540N"]
+p_channel = true
+threshold = 3
+gain = 1.3
+on_ohms = 0.05
+input_pf = 1300
+reverse_pf = 120
+
+# --- Diodes, from the usual forward voltage.
+[[diode]]
+names = ["1N4148", "1N914", "1N4448"]
+saturation = 1.6e-9
+emission = 1.8
+ohms = 0.6
+capacitance_pf = 2
+transit_ns = 5
+[[diode]]
+names = ["Germanium diode", "1N34A", "1N60", "1N270", "D9E", "OA90"]
+saturation = 2e-7
+emission = 1.3
+ohms = 20
+capacitance_pf = 1
+[[diode]]
+names = ["BAT41"]
+saturation = 7.6e-10
+emission = 1.1
+ohms = 20
+capacitance_pf = 2
+[[diode]]
+names = ["1N5817"]
+saturation = 2e-5
+emission = 1
+ohms = 0.1
+capacitance_pf = 125
+[[diode]]
+names = ["1N5818", "1N5819"]
+saturation = 5e-6
+emission = 1
+ohms = 0.15
+capacitance_pf = 110
+[[diode]]
+names = ["1N4001", "1N4002", "1N4003", "1N4004", "1N4005", "1N4006", "1N4007"]
+saturation = 1e-8
+emission = 1.9
+ohms = 0.04
+capacitance_pf = 25
+transit_ns = 4000
+[[diode]]
+names = ["Red LED"]
+led = true
+saturation = 1.4e-17
+emission = 2
+ohms = 5
+capacitance_pf = 30
+[[diode]]
+names = ["Yellow LED"]
+led = true
+saturation = 1e-18
+emission = 2
+ohms = 5
+capacitance_pf = 30
+[[diode]]
+names = ["Green LED"]
+led = true
+saturation = 1.1e-19
+emission = 2
+ohms = 5
+capacitance_pf = 30
+[[diode]]
+names = ["Blue LED"]
+led = true
+saturation = 2e-26
+emission = 2
+ohms = 5
+capacitance_pf = 50
+[[diode]]
+names = ["White LED"]
+led = true
+saturation = 2e-26
+emission = 2
+ohms = 5
+capacitance_pf = 50
+
+# --- Op-amps. `bias_na` flows into the input (positive) or out of it (negative).
+# `headroom` is how close the output gets to the positive and the negative supply.
+[[op_amp]]
+names = ["TL071", "TL072", "TL074", "TL081", "TL082", "TL084"]
+bandwidth_mhz = 5.25
+slew = 20
+headroom = [1.5, 1.5]
+[[op_amp]]
+names = ["RC4558", "JRC4558", "NJM4558", "4558", "MC4558"]
+bandwidth_mhz = 4
+slew = 2.2
+bias_na = -80
+headroom = [1, 1]
+[[op_amp]]
+names = ["NE5532", "SA5532"]
+bandwidth_mhz = 10
+slew = 9
+bias_na = 200
+headroom = [1.5, 1.5]
+[[op_amp]]
+names = ["NE5534", "SA5534"]
+bandwidth_mhz = 10
+slew = 13
+bias_na = 500
+headroom = [1.5, 1.5]
+[[op_amp]]
+names = ["OPA134", "OPA2134", "OPA4134"]
+bandwidth_mhz = 8
+slew = 20
+headroom = [1.2, 1.2]
+[[op_amp]]
+names = ["LM833"]
+bandwidth_mhz = 16
+slew = 7
+bias_na = 300
+headroom = [1.5, 1.5]
+[[op_amp]]
+names = ["LM358", "LM324", "LM2904", "LM2902"]
+bandwidth_mhz = 1
+slew = 0.5
+bias_na = -45
+headroom = [1.5, 0.02]
+[[op_amp]]
+names = ["LM741", "UA741", "741"]
+bandwidth_mhz = 1
+slew = 0.5
+bias_na = 80
+headroom = [1, 1]
+[[op_amp]]
+names = ["Rail-to-rail op-amp"]
+bandwidth_mhz = 5
+slew = 5
+headroom = [0.02, 0.02]

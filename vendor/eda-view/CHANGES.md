@@ -24,4 +24,5 @@ Added:
 - `schematic/text_variables.rs`: `${NAME}` in texts.
 - Texts and curves inside symbols, unit letters (U1A), crosses over parts that
   aren't fitted, rule areas, embedded pictures (`Scene::images`), field names
-  (`show_name`), and `field:NAME` and `hidden_pin:NUMBER` properties of symbols.
+  (`show_name`), and `field:NAME`, `hidden_pin:NUMBER`, `hidden_pin_name:NUMBER` and
+  `exclude_from_sim` properties of symbols.

@@ -21,7 +21,7 @@ mod standard_values;
 mod tone_stack;
 pub mod ui;
 
-pub use engine::{Calculator, Field, Inputs, ResultLine};
+pub use engine::{Calculator, Curve, Field, Inputs, ResultLine};
 pub use series::Series;
 
 /// Every calculator, in menu order. Those that share a category are next to each other.
