@@ -4,6 +4,7 @@ pub mod app;
 pub mod calculators;
 pub mod db;
 pub mod identify;
+pub mod inventory;
 pub mod kicad;
 mod notice;
 pub mod parts;

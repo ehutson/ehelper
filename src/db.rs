@@ -38,6 +38,12 @@ const MIGRATIONS: &[&str] = &[
         contents TEXT NOT NULL
     ) STRICT;
 ",
+    "
+    CREATE TABLE stock (
+        name  TEXT PRIMARY KEY,
+        level TEXT NOT NULL
+    ) STRICT;
+",
 ];
 
 pub fn open(path: &Path) -> rusqlite::Result<Connection> {
