@@ -6,13 +6,15 @@ use std::sync::mpsc::{self, Receiver, TryRecvError};
 use std::thread;
 
 use eda_view::vector::{
-    BBox, GroupId, GroupKind, Layer, LayerKind, NetId, Point, Prim, Role, Scene, Side, schematic,
+    BBox, Group, GroupId, GroupKind, Layer, LayerKind, NetId, Point, Prim, Role, Scene, Side,
+    schematic,
 };
 use eframe::egui::{self, Color32, RichText};
 
 use super::canvas::{Canvas, Contents, Fit, Meshes};
 use super::details::{self, Index, Selection, Target};
 use super::picture::{self, Picture};
+use super::texts::Place;
 use super::{Drawing, Kind, page_of, prop};
 use crate::inventory::needs::Needs;
 use crate::inventory::{Stock, needs_ui};
@@ -46,6 +48,8 @@ pub struct Viewer {
     is_comparing: bool,
     /// Shows the details while simulating.
     show_details: bool,
+    /// A search result to go to once the drawing is on screen.
+    look_at: Option<Place>,
 }
 
 /// A drawing with all the work that doesn't need the screen done.
@@ -102,6 +106,7 @@ impl Viewer {
             is_simulating: false,
             is_comparing: false,
             show_details: false,
+            look_at: None,
         };
         viewer.load(ctx);
         viewer
@@ -109,6 +114,44 @@ impl Viewer {
 
     pub fn path(&self) -> &Path {
         &self.path
+    }
+
+    /// Brings a search result into view, as soon as the drawing is there.
+    pub fn look_at(&mut self, place: Place) {
+        self.look_at = Some(place);
+    }
+
+    fn go_to_place(&mut self, place: &Place) {
+        let Some(loaded) = &self.loaded else {
+            return;
+        };
+        // The file that was opened is one sheet. The others can have the same places.
+        let page = loaded.drawing.page.clone();
+        let scene = &loaded.drawing.scene;
+        let same_id = |props| place.uuid.is_some() && prop(props, "uuid") == place.uuid.as_deref();
+        let on_page = |group: &&Group| {
+            let place = loaded.index.place(group.id);
+            place.is_some_and(|(on, _)| on == page)
+        };
+        let mut groups = scene.groups.iter().filter(|group| same_id(&group.props));
+        if let Some(group) = groups.find(on_page) {
+            self.go_to(details::target(group));
+            return;
+        }
+        // A label also shows its net, but the whole net can be much larger.
+        let label = scene
+            .items
+            .iter()
+            .find(|item| page_of(item) == page && item.net.is_some() && same_id(&item.props));
+        self.selection = label
+            .and_then(|item| item.net)
+            .map(|net| Target::Net(net).into());
+        self.open_page(page);
+        if let Some(at) = place.at {
+            let mut around = BBox::EMPTY;
+            around.include_padded(at, 5.0);
+            self.canvas.go_to(&around);
+        }
     }
 
     /// The file to open in KiCad. That is the main schematic, also for the other sheets,
@@ -247,6 +290,11 @@ impl Viewer {
             egui::CentralPanel::default()
                 .frame(egui::Frame::NONE)
                 .show(ui, |ui| self.show_canvas(ui));
+            // After the canvas was drawn, because it must know its size.
+            if let Some(place) = self.look_at.take() {
+                self.go_to_place(&place);
+                ui.ctx().request_repaint();
+            }
         } else if self.loading.is_some() {
             ui.horizontal(|ui| {
                 ui.spinner();

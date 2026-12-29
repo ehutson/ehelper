@@ -5,11 +5,15 @@ use egui_commonmark::{CommonMarkCache, CommonMarkViewer};
 
 use super::autosave::Autosave;
 use super::diagram_view::Diagrams;
+use super::search::Query;
+use super::search::highlight::Highlight;
 use super::text_file::TextFile;
 
 pub struct NoteEditor {
     pub document: Autosave,
     mode: NoteMode,
+    /// What was searched for, marked in the text.
+    highlight: Option<Highlight>,
 }
 
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -31,7 +35,22 @@ impl NoteEditor {
         Self {
             document: Autosave::new(file),
             mode,
+            highlight: None,
         }
+    }
+
+    /// Shows the match nearest to byte `at` of the note's text.
+    pub fn look_at(&mut self, query: Query, at: usize) {
+        // The preview can't show where a match is.
+        if self.mode == NoteMode::Preview {
+            self.mode = NoteMode::Edit;
+        }
+        let text = &self.document.file.text;
+        self.highlight = Some(Highlight::new(query, text, at));
+    }
+
+    pub fn clear_highlight(&mut self) {
+        self.highlight = None;
     }
 
     /// `name` is the note's path inside the project.
@@ -43,7 +62,7 @@ impl NoteEditor {
             ui.selectable_value(&mut self.mode, NoteMode::Preview, "Preview");
             self.document.show_status(ui);
         });
-        self.document.show_trouble(ui);
+        let replaced = self.document.show_trouble(ui);
         ui.separator();
 
         let edited = match self.mode {
@@ -55,6 +74,11 @@ impl NoteEditor {
                 edited || ticked
             }),
         };
+        if (edited || replaced)
+            && let Some(highlight) = &mut self.highlight
+        {
+            highlight.text_changed(&self.document.file.text);
+        }
         self.document.tick(ui, edited);
     }
 
@@ -63,13 +87,24 @@ impl NoteEditor {
             .id_salt("note-editor")
             .auto_shrink(false)
             .show(ui, |ui| {
-                ui.add_sized(
-                    ui.available_size(),
-                    egui::TextEdit::multiline(&mut self.document.file.text)
-                        .code_editor()
-                        .desired_width(f32::INFINITY),
-                )
-                .changed()
+                let size = ui.available_size();
+                let Some(highlight) = &mut self.highlight else {
+                    let editor = editor(&mut self.document.file.text);
+                    return ui.add_sized(size, editor).changed();
+                };
+                let mut galley = None;
+                let mut layouter = |ui: &egui::Ui, text: &dyn egui::TextBuffer, width: f32| {
+                    let font = egui::TextStyle::Monospace.resolve(ui.style());
+                    let laid_out = highlight.layout(ui, text.as_str(), font, width);
+                    galley = Some(laid_out.clone());
+                    laid_out
+                };
+                let editor = editor(&mut self.document.file.text).layouter(&mut layouter);
+                let response = ui.add_sized(size, editor);
+                if let Some(galley) = galley {
+                    highlight.scroll_to_chosen(ui, &galley, response.rect.min);
+                }
+                response.changed()
             })
             .inner
     }
@@ -93,4 +128,10 @@ impl NoteEditor {
         diagrams.clean_up(ui.ctx());
         changed
     }
+}
+
+fn editor(text: &mut String) -> egui::TextEdit<'_> {
+    egui::TextEdit::multiline(text)
+        .code_editor()
+        .desired_width(f32::INFINITY)
 }

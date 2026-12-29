@@ -188,7 +188,7 @@ impl Index {
     }
 }
 
-fn target(group: &Group) -> Target {
+pub fn target(group: &Group) -> Target {
     match group.kind {
         GroupKind::Sheet => Target::Sheet(group.id),
         _ => Target::Part(group.id),

@@ -7,6 +7,8 @@ mod files;
 mod image_view;
 mod note_editor;
 mod notes;
+mod pdf;
+mod search;
 mod store;
 mod table;
 mod table_editor;
