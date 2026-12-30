@@ -849,6 +849,13 @@ fn finds_text_in_documents_and_opens_it_there() {
     app.run_steps(3);
     wait_for(&mut app, "ideas.md (1)");
     wait_for(&mut app, "pedal.kicad_sch (3)");
+    // Until then, a new result can move the others away from under a click.
+    let start = Instant::now();
+    while app.query_by_label("Searching…").is_some() {
+        assert!(start.elapsed() < Duration::from_secs(20), "still searching");
+        thread::sleep(Duration::from_millis(10));
+        app.run_steps(1);
+    }
 
     click_part(&mut app, "Page 2");
     wait_for(&mut app, "of 2");
