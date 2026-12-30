@@ -8,16 +8,17 @@ use eframe::egui::{self, RichText};
 
 use super::autosave::Autosave;
 use super::files::{self, FileKind, Listing, ProjectFile};
-use super::image_view::{ImageAction, ImageView, Zoom};
+use super::image_view::{ImageAction, ImageView};
 use super::note_editor::{NoteEditor, NoteMode, Preview};
 use super::notes;
-use super::pdf;
+use super::pdf::{self, PdfView};
 use super::search::excerpt::Excerpt;
 use super::search::ui::{self as search_ui, Chosen};
 use super::search::{Searcher, SectionKind, column_at};
 use super::store::{Calculation, Project, Store};
 use super::table_editor::TableEditor;
 use super::text_file::TextFile;
+use super::zoom::Zoom;
 use crate::inventory::Stock;
 use crate::kicad::ui::Viewer;
 use crate::kicad::{self, launch};
@@ -41,7 +42,6 @@ pub enum Event {
     CalculationDeleted,
 }
 
-#[derive(Default)]
 pub struct ProjectsPage {
     projects: Vec<Project>,
     current: Option<Workspace>,
@@ -49,6 +49,7 @@ pub struct ProjectsPage {
     preview: Preview,
     had_focus: bool,
     image_zoom: Zoom,
+    pdf_zoom: Zoom,
 }
 
 /// The project in front.
@@ -75,6 +76,7 @@ enum OpenItem {
     Note(NoteEditor),
     Table(TableEditor),
     Image(ImageView),
+    Pdf(Box<PdfView>),
     Kicad(Box<Viewer>),
     /// The text around a search result in a file the app can't show.
     Excerpt(Excerpt),
@@ -108,8 +110,12 @@ impl ProjectsPage {
     pub fn new(store: &Store) -> Result<Self, super::StoreError> {
         Ok(Self {
             projects: store.projects()?,
+            current: None,
+            dialog: None,
+            preview: Preview::default(),
             had_focus: true,
-            ..Self::default()
+            image_zoom: Zoom::Fit,
+            pdf_zoom: Zoom::Width,
         })
     }
 
@@ -150,6 +156,7 @@ impl ProjectsPage {
                 &mut self.dialog,
                 &mut self.preview,
                 &mut self.image_zoom,
+                &mut self.pdf_zoom,
                 stock,
                 &mut events,
             );
@@ -180,6 +187,7 @@ impl ProjectsPage {
                     self.preview.refresh_images(ctx);
                 }
                 OpenItem::Table(editor) => editor.refresh(),
+                OpenItem::Pdf(view) => view.refresh(ctx),
                 _ => {}
             }
         }
@@ -568,6 +576,7 @@ impl Workspace {
             match &mut self.open {
                 OpenItem::Note(editor) => editor.clear_highlight(),
                 OpenItem::Table(editor) => editor.clear_highlight(),
+                OpenItem::Pdf(view) => view.clear_highlight(),
                 _ => {}
             }
         }
@@ -611,6 +620,9 @@ impl Workspace {
             (OpenItem::Kicad(viewer), SectionKind::Drawing(place)) => {
                 viewer.look_at(place.clone());
             }
+            (OpenItem::Pdf(view), SectionKind::Page(page)) => {
+                view.look_at(query, *page, found.range.start);
+            }
             (item, _) => *item = OpenItem::Excerpt(Excerpt::new(query, file, found)),
         }
         if let Some(item) = item {
@@ -644,10 +656,14 @@ impl Workspace {
         self.set_open(ctx, item);
     }
 
-    /// Up and down go through the file list, left and right through the images.
+    /// Up and down go through the file list, left and right through the images
+    /// or the pages of a PDF.
     fn handle_arrow_keys(&mut self, ctx: &egui::Context, events: &mut Vec<Event>) {
         if ctx.text_edit_focused() || egui::Popup::is_any_open(ctx) {
             return;
+        }
+        if let OpenItem::Pdf(view) = &mut self.open {
+            view.handle_keys(ctx);
         }
         let pressed = |key| ctx.input_mut(|i| i.consume_key(egui::Modifiers::NONE, key));
         let step = if pressed(egui::Key::ArrowDown) {
@@ -738,6 +754,7 @@ impl Workspace {
         dialog: &mut Option<Dialog>,
         preview: &mut Preview,
         image_zoom: &mut Zoom,
+        pdf_zoom: &mut Zoom,
         stock: &mut Stock,
         events: &mut Vec<Event>,
     ) {
@@ -782,8 +799,13 @@ impl Workspace {
                 }
             }
             OpenItem::Excerpt(excerpt) => {
-                if let Some(open) = excerpt.show(ui) {
-                    open_page_externally(&excerpt.file.path, open.page, events);
+                if excerpt.show(ui) {
+                    open_externally(&excerpt.file.path, events);
+                }
+            }
+            OpenItem::Pdf(view) => {
+                if let Some(page) = view.show(ui, &name, pdf_zoom) {
+                    open_page_externally(view.path(), page, events);
                 }
             }
             OpenItem::File(file) => {
@@ -911,6 +933,7 @@ impl Workspace {
                             if row.double_clicked()
                                 && !file.kind.opens_in_app()
                                 && kicad::Kind::of(&file.path).is_none()
+                                && !pdf::is_pdf(&file.path)
                             {
                                 open_externally(&file.path, events);
                             } else if row.clicked() && !selected {
@@ -946,6 +969,9 @@ impl OpenItem {
             let viewer = Viewer::open(ctx, &file.path, folder, simulations.clone());
             return (Self::Kicad(Box::new(viewer)), None);
         }
+        if pdf::is_pdf(&file.path) {
+            return (Self::Pdf(Box::new(PdfView::new(ctx, file))), None);
+        }
         let opened = match file.kind {
             FileKind::Note => TextFile::open(&file.path)
                 .map(|text| Self::Note(NoteEditor::new(text, NoteMode::Preview))),
@@ -971,6 +997,7 @@ impl OpenItem {
             Self::Table(editor) => Some(&mut editor.document),
             Self::Calculations
             | Self::Image(_)
+            | Self::Pdf(_)
             | Self::Kicad(_)
             | Self::Excerpt(_)
             | Self::File(_) => None,
@@ -983,6 +1010,7 @@ impl OpenItem {
             Self::Note(editor) => Some(editor.document.file.path()),
             Self::Table(editor) => Some(editor.document.file.path()),
             Self::Image(view) => Some(view.path()),
+            Self::Pdf(view) => Some(view.path()),
             Self::Kicad(viewer) => Some(viewer.path()),
             Self::Excerpt(excerpt) => Some(&excerpt.file.path),
             Self::File(file) => Some(&file.path),
@@ -1095,23 +1123,21 @@ fn find_box() -> egui::Id {
     egui::Id::unique("project-find")
 }
 
-fn open_page_externally(path: &Path, page: Option<usize>, events: &mut Vec<Event>) {
-    let opened = page.map(|page| pdf::open_at(path, page, &ThisComputer));
-    match opened {
-        Some(Ok(true)) => {}
-        Some(Ok(false)) => {
+fn open_page_externally(path: &Path, page: usize, events: &mut Vec<Event>) {
+    match pdf::external::open_at(path, page, &ThisComputer) {
+        Ok(true) => {}
+        Ok(false) => {
             open_externally(path, events);
-            if let Some(page) = page {
+            if page > 1 {
                 events.push(Event::Notice(Notice::Done(format!(
-                    "Your PDF app can't be sent to a page. The text is on page {page}."
+                    "Your PDF app can't be sent to a page. You were on page {page}."
                 ))));
             }
         }
-        Some(Err(error)) => {
+        Err(error) => {
             let problem = format!("Can't open {}: {error}", path.display());
             events.push(Event::Notice(Notice::Problem(problem)));
         }
-        None => open_externally(path, events),
     }
 }
 
