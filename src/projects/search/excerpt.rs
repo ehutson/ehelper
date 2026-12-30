@@ -5,7 +5,7 @@ use std::ops::Range;
 use eframe::egui::{self, TextStyle};
 
 use super::highlight::Highlight;
-use super::{FileMatches, Match, Query, SectionKind, contents};
+use super::{FileMatches, Match, Query};
 use crate::projects::files::ProjectFile;
 
 /// How much to show on each side of the match, in bytes.
@@ -14,41 +14,14 @@ const MARGIN: usize = 20_000;
 pub struct Excerpt {
     pub file: ProjectFile,
     place: String,
-    /// The page of a PDF.
-    page: Option<usize>,
     text: String,
     is_cut: bool,
     highlight: Highlight,
 }
 
-/// What the user wants to do with the file.
-pub struct OpenAt {
-    pub page: Option<usize>,
-}
-
 impl Excerpt {
     pub fn new(query: Query, file: &FileMatches, found: &Match) -> Self {
         let section = file.section(found);
-        if let SectionKind::Page(page) = section.kind
-            && let Some(text) = contents::pdf_page(&file.file.path, page)
-        {
-            // Which of the matches on this page it is. The layout can change their
-            // order, or put the words of a phrase on lines of different columns.
-            let count = query
-                .find(&section.text[..found.range.end], usize::MAX)
-                .len();
-            let ranges = query.find(&text, count);
-            if let Some(range) = ranges.last() {
-                return Self {
-                    file: file.file.clone(),
-                    place: found.place.clone(),
-                    page: Some(page),
-                    is_cut: false,
-                    highlight: Highlight::new(query, &text, range.start),
-                    text,
-                };
-            }
-        }
         let shown = around(&section.text, &found.range);
         let text = section.text[shown.clone()].replace('\t', "    ");
         // The replaced tabs move the match, but another one is rarely nearer.
@@ -59,33 +32,24 @@ impl Excerpt {
         Self {
             file: file.file.clone(),
             place: found.place.clone(),
-            page: match section.kind {
-                SectionKind::Page(page) => Some(page),
-                _ => None,
-            },
             is_cut: shown.len() < section.text.len(),
             highlight: Highlight::new(query, &text, at),
             text,
         }
     }
 
-    pub fn show(&mut self, ui: &mut egui::Ui) -> Option<OpenAt> {
-        let mut open = None;
+    /// Returns whether the user wants to open the file in its own app.
+    pub fn show(&mut self, ui: &mut egui::Ui) -> bool {
         ui.heading(&self.file.name);
-        ui.horizontal(|ui| {
-            if let Some(page) = self.page {
-                if ui.button(format!("Open at page {page}")).clicked() {
-                    open = Some(OpenAt { page: self.page });
-                }
-            } else if ui.button("Open in its own app").clicked() {
-                open = Some(OpenAt { page: None });
-            }
+        let open = ui.horizontal(|ui| {
+            let open = ui.button("Open in its own app").clicked();
             ui.weak(&self.place);
+            open
         });
-        ui.weak(match (self.page, self.is_cut) {
-            (Some(_), _) => "The words on this page, without its pictures.",
-            (None, true) => "Part of the text in this file.",
-            (None, false) => "The text in this file.",
+        ui.weak(if self.is_cut {
+            "Part of the text in this file."
+        } else {
+            "The text in this file."
         });
         ui.separator();
         egui::ScrollArea::both()
@@ -93,17 +57,13 @@ impl Excerpt {
             .auto_shrink(false)
             .show(ui, |ui| {
                 let font = TextStyle::Monospace.resolve(ui.style());
-                // The columns of a page only line up if its lines aren't wrapped.
-                let width = match self.page {
-                    Some(_) => f32::INFINITY,
-                    None => ui.available_width(),
-                };
+                let width = ui.available_width();
                 let galley = self.highlight.layout(ui, &self.text, font, width);
                 let label = egui::Label::new(galley.clone()).selectable(true);
                 let label = ui.add(label.extend());
                 self.highlight.scroll_to_chosen(ui, &galley, label.rect.min);
             });
-        open
+        open.inner
     }
 }
 

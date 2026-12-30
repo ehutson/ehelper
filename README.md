@@ -2,7 +2,7 @@
 
 A native desktop workbench for electronics projects on Ubuntu, focused on guitar pedals and solid-state audio.
 
-- **Projects:** point it at a folder you already have. It lists the files by kind, shows images, edits Markdown notes with a preview that looks like GitHub and draws Mermaid diagrams, edits CSV files in a grid, and opens everything else in its own app. The arrow keys move through the files.
+- **Projects:** point it at a folder you already have. It lists the files by kind, shows images, edits Markdown notes with a preview that looks like GitHub and draws Mermaid diagrams, edits CSV files in a grid, shows PDFs, and opens everything else in its own app. The arrow keys move through the files.
 - **Find:** press Ctrl+F in a project and type, to find files by name and text in all its documents: notes, CSV files, PDFs, schematics, boards, code, and Word, Excel and LibreOffice files. Click a result to open it there.
 - **KiCad schematics and boards:** view them in the app without KiCad installed. Click a part or a connection to see what it is and light up its whole net, search for either, go through the sheets, and switch board layers on and off. The view follows the file when KiCad saves it.
 - **Simulation:** press Simulate beside a schematic to see DC voltages on the drawing, and its frequency response, waveform and distortion. Set the supply, signal and pots, and pick another input or output by clicking a wire. Sweep shows a pot at five positions at once. A guitar recording can be sent through the circuit, to hear it before building it. KiCad isn't needed and the schematic isn't changed. It uses [ngspice](https://ngspice.sourceforge.io).
@@ -56,7 +56,15 @@ The original and the result are played equally loud, and you can switch between 
 
 Capitals don't matter, and `10uF` also finds `10µF`. Several words are found when they follow each other, also over the end of a line. The up and down arrow keys go through the results.
 
-PDFs are read with `pdftotext` from the package `poppler-utils`, which is installed along with the app. A result in a PDF shows the text of that page, with a button that opens the PDF there. This works with Ubuntu's Document Viewer and Okular; other apps open the first page. Scanned PDFs have no text to search. They are listed below the results, with other documents that can't be searched.
+A result in a PDF opens its page with the matches marked. Scanned PDFs have no text to search. They are listed below the results, with other documents that can't be searched.
+
+## PDFs
+
+Left and right go through the pages, Page Up and Page Down scroll, and Ctrl with the mouse wheel zooms. To copy text, drag over it, or double-click a word or triple-click a line, and press Ctrl+C. The app returns to the page where you were until you close it. Fit and Fit width go by the size of most pages, so a few wider ones scroll sideways.
+
+**Open in its own app** opens the same page in Ubuntu's Document Viewer and Okular. Other apps open the first page. Use it for links, forms and comments.
+
+PDFs are drawn and read with the package `poppler-utils`, which is installed along with the app.
 
 ## Images in notes
 
@@ -101,6 +109,8 @@ One module per feature: `projects`, `calculators`, `parts`, `identify`, `invento
 `src/projects/search` searches the documents of a project in the background. `contents.rs` reads the text of each kind of file, and `matching.rs` decides what counts as the same text. The text is kept in memory until the file changes. Nothing is stored on disk.
 
 `src/markdown` shows Markdown with GitHub's sizes, spacing and colors, taken from [github-markdown-css](https://github.com/sindresorhus/github-markdown-css). It uses [pulldown-cmark](https://github.com/pulldown-cmark/pulldown-cmark) to read the text and [syntect](https://github.com/trishume/syntect) to color code. The fonts in `assets/fonts` are Noto Sans and Liberation Mono, under the [SIL Open Font License](assets/fonts/LICENSE.txt).
+
+`src/projects/pdf` shows PDFs. `poppler.rs` runs Poppler's programs, `loader.rs` does that in the background, `tiles.rs` keeps the drawn pieces of pages, and `page_text.rs` knows where each word is.
 
 `src/projects/note_images.rs` finds the images that a note links to. `src/projects/diagram.rs` draws Mermaid diagrams with the [merman](https://github.com/Latias94/merman) library, and `diagram_view.rs` shows them.
 
