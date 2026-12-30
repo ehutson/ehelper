@@ -10,6 +10,7 @@ use serde::{Deserialize, Serialize};
 
 use super::installed::Installed;
 use super::online::{self, KicadRelease};
+use super::own::{self, Package};
 use super::system::System;
 use super::version::Version;
 use super::{Offer, Tool, offer};
@@ -24,6 +25,7 @@ pub struct Saved {
     pub automatic: bool,
     /// Seconds since 1970 when everything was last answered.
     pub checked_at: Option<u64>,
+    pub ehelper: Option<Package>,
     pub kicad: Option<KicadRelease>,
     pub ngspice: Option<Version>,
 }
@@ -33,6 +35,7 @@ impl Default for Saved {
         Self {
             automatic: true,
             checked_at: None,
+            ehelper: None,
             kicad: None,
             ngspice: None,
         }
@@ -40,7 +43,8 @@ impl Default for Saved {
 }
 
 enum Answer {
-    Installed([Installed; 2]),
+    Installed(Box<[Installed; 3]>),
+    Ehelper(Result<Option<Package>, String>),
     Kicad(Result<KicadRelease, String>),
     Ngspice(Result<Version, String>),
 }
@@ -50,7 +54,7 @@ pub struct Checker {
     file: PathBuf,
     pub saved: Saved,
     /// In the order of [`Tool::ALL`]. `None` until the first look is done.
-    installed: Option<[Installed; 2]>,
+    installed: Option<[Installed; 3]>,
     /// Why newer versions couldn't be looked up.
     pub problems: Vec<String>,
     running: Option<Receiver<Answer>>,
@@ -93,10 +97,10 @@ impl Checker {
                 let _ = sender.send(answer);
                 wake();
             };
-            send(Answer::Installed(
-                Tool::ALL.map(|tool| Installed::find(tool, &*system)),
-            ));
+            let installed = Tool::ALL.map(|tool| Installed::find(tool, &*system));
+            send(Answer::Installed(Box::new(installed)));
             if online {
+                send(Answer::Ehelper(own::newest(&*system)));
                 send(Answer::Kicad(online::kicad(&*system)));
                 send(Answer::Ngspice(online::ngspice(&*system)));
             }
@@ -118,10 +122,15 @@ impl Checker {
     pub fn receive(&mut self) {
         while let Some(running) = &self.running {
             match running.try_recv() {
-                Ok(Answer::Installed(installed)) => self.installed = Some(installed),
+                Ok(Answer::Installed(installed)) => self.installed = Some(*installed),
+                Ok(Answer::Ehelper(Ok(package))) => self.saved.ehelper = package,
                 Ok(Answer::Kicad(Ok(release))) => self.saved.kicad = Some(release),
                 Ok(Answer::Ngspice(Ok(version))) => self.saved.ngspice = Some(version),
-                Ok(Answer::Kicad(Err(problem)) | Answer::Ngspice(Err(problem))) => {
+                Ok(
+                    Answer::Ehelper(Err(problem))
+                    | Answer::Kicad(Err(problem))
+                    | Answer::Ngspice(Err(problem)),
+                ) => {
                     self.problems.push(problem);
                 }
                 Err(TryRecvError::Empty) => return,
@@ -146,18 +155,23 @@ impl Checker {
     }
 
     pub fn installed(&self, tool: Tool) -> Option<&Installed> {
-        self.installed.as_ref().map(|both| &both[tool as usize])
+        self.installed.as_ref().map(|all| &all[tool as usize])
     }
 
     pub fn latest(&self, tool: Tool) -> Option<&Version> {
         match tool {
+            Tool::Ehelper => self.saved.ehelper.as_ref().map(|package| &package.version),
             Tool::Kicad => self.saved.kicad.as_ref().map(|release| &release.latest),
             Tool::Ngspice => self.saved.ngspice.as_ref(),
         }
     }
 
     pub fn offer(&self, tool: Tool) -> Option<Offer> {
-        offer(tool, self.installed(tool)?, self.saved.kicad.as_ref())
+        let installed = self.installed(tool)?;
+        match tool {
+            Tool::Ehelper => own::offer(installed, self.saved.ehelper.as_ref()),
+            _ => offer(tool, installed, self.saved.kicad.as_ref()),
+        }
     }
 
     /// How many installed programs have a newer version to install.

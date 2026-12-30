@@ -56,6 +56,15 @@ pub fn kicad_source(major: u32) -> String {
     format!("kicad-{major}.0-releases")
 }
 
+/// Ubuntu's name for a kind of processor.
+pub fn processor(arch: &str) -> &str {
+    match arch {
+        "x86_64" => "amd64",
+        "aarch64" => "arm64",
+        other => other,
+    }
+}
+
 fn kicad_package(system: &dyn System, major: u32, ubuntu: &str) -> Result<Option<Version>, String> {
     #[derive(Deserialize)]
     struct Packages {
@@ -65,11 +74,7 @@ fn kicad_package(system: &dyn System, major: u32, ubuntu: &str) -> Result<Option
     struct Package {
         binary_package_version: String,
     }
-    let processor = match ARCH {
-        "x86_64" => "amd64",
-        "aarch64" => "arm64",
-        other => other,
-    };
+    let processor = processor(ARCH);
     const LAUNCHPAD: &str = "https://api.launchpad.net/1.0";
     let packages: Packages = json(
         system,

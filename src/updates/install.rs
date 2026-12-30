@@ -4,7 +4,7 @@ use std::fs;
 use std::io;
 use std::process::{Child, Command, Stdio};
 
-use tempfile::NamedTempFile;
+use tempfile::{NamedTempFile, TempPath};
 
 use super::Offer;
 
@@ -55,14 +55,21 @@ pub struct Installation {
     /// A file rather than a pipe, so that apt can finish if the app is closed.
     log: NamedTempFile,
     pub outcome: Option<Outcome>,
+    /// Kept until it is installed.
+    _download: Option<TempPath>,
 }
 
 impl Installation {
-    pub fn start(offer: Offer) -> io::Result<Self> {
-        Self::start_with("pkexec", offer)
+    /// `download` is the file that the commands install, if there is one.
+    pub fn start(offer: Offer, download: Option<TempPath>) -> io::Result<Self> {
+        Self::start_with("pkexec", offer, download)
     }
 
-    fn start_with(administrator: &str, offer: Offer) -> io::Result<Self> {
+    fn start_with(
+        administrator: &str,
+        offer: Offer,
+        download: Option<TempPath>,
+    ) -> io::Result<Self> {
         let log = NamedTempFile::new()?;
         let child = Command::new(administrator)
             .args(["/bin/sh", "-c", &script(&offer.commands)])
@@ -82,6 +89,7 @@ impl Installation {
             child,
             log,
             outcome: None,
+            _download: download,
         })
     }
 
@@ -128,9 +136,10 @@ mod tests {
             tool: Tool::Kicad,
             version: Version::parse("1").unwrap(),
             commands: commands.iter().map(|&c| c.to_owned()).collect(),
+            package: None,
         };
         // `env` runs the commands without asking for a password.
-        let mut installation = Installation::start_with("env", offer).unwrap();
+        let mut installation = Installation::start_with("env", offer, None).unwrap();
         while !installation.has_just_ended() {
             thread::sleep(Duration::from_millis(5));
         }

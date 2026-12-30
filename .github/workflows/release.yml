@@ -1,0 +1,69 @@
+# Tests the app and builds the installer. For a tag such as v0.17.0, it also puts the
+# installer on a GitHub release, where the app's Updates page finds it.
+name: Release
+
+on:
+  push:
+    tags: ["v*"]
+  # Tries the workflow itself, without releasing anything.
+  pull_request:
+    paths: [".github/workflows/release.yml"]
+
+permissions:
+  contents: write
+
+env:
+  CARGO_TERM_COLOR: always
+
+jobs:
+  release:
+    # The installer works on this Ubuntu and newer ones.
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: Check that the tag matches Cargo.toml
+        if: github.ref_type == 'tag'
+        run: |
+          version=$(cargo metadata --no-deps --format-version 1 |
+            jq -r '.packages[] | select(.name == "ehelper") | .version')
+          if [ "$GITHUB_REF_NAME" != "v$version" ]; then
+            echo "::error::The tag is $GITHUB_REF_NAME, but Cargo.toml has version $version. Change one of them."
+            exit 1
+          fi
+
+      - name: Install tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libasound2-dev ngspice pkg-config poppler-utils
+          rustup toolchain install stable --profile minimal
+          rustup default stable
+          cargo install cargo-deb --version 3.8.0 --locked
+
+      - name: Test
+        run: cargo test --locked
+
+      - name: Build the installer
+        run: cargo deb --locked
+
+      - name: Check that it installs
+        run: |
+          sudo apt-get install -y ./target/debian/ehelper_*.deb
+          test -x /usr/bin/ehelper
+
+      - name: Release
+        if: github.ref_type == 'tag'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          # The release is already there if it was made on GitHub's website, or by an earlier run.
+          if gh release view "$GITHUB_REF_NAME" > /dev/null 2>&1; then
+            gh release upload "$GITHUB_REF_NAME" target/debian/ehelper_*.deb --clobber
+          else
+            gh release create "$GITHUB_REF_NAME" target/debian/ehelper_*.deb \
+              --verify-tag --generate-notes --title "ehelper ${GITHUB_REF_NAME#v}"
+          fi

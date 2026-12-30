@@ -48,8 +48,13 @@ pub struct ProjectsPage {
     dialog: Option<Dialog>,
     preview: Preview,
     had_focus: bool,
-    image_zoom: Zoom,
-    pdf_zoom: Zoom,
+    zooms: Zooms,
+}
+
+/// How large files are shown, kept from one to the next.
+struct Zooms {
+    image: Zoom,
+    pdf: Zoom,
 }
 
 /// The project in front.
@@ -114,8 +119,10 @@ impl ProjectsPage {
             dialog: None,
             preview: Preview::default(),
             had_focus: true,
-            image_zoom: Zoom::Fit,
-            pdf_zoom: Zoom::Width,
+            zooms: Zooms {
+                image: Zoom::Fit,
+                pdf: Zoom::Width,
+            },
         })
     }
 
@@ -155,8 +162,7 @@ impl ProjectsPage {
                 ui,
                 &mut self.dialog,
                 &mut self.preview,
-                &mut self.image_zoom,
-                &mut self.pdf_zoom,
+                &mut self.zooms,
                 stock,
                 &mut events,
             );
@@ -753,8 +759,7 @@ impl Workspace {
         ui: &mut egui::Ui,
         dialog: &mut Option<Dialog>,
         preview: &mut Preview,
-        image_zoom: &mut Zoom,
-        pdf_zoom: &mut Zoom,
+        zooms: &mut Zooms,
         stock: &mut Stock,
         events: &mut Vec<Event>,
     ) {
@@ -792,7 +797,7 @@ impl Workspace {
                 editor.show(ui, &name, &self.project.folder, preview);
             }
             OpenItem::Table(editor) => editor.show(ui, &name),
-            OpenItem::Image(view) => image_action = view.show(ui, &name, image_zoom),
+            OpenItem::Image(view) => image_action = view.show(ui, &name, &mut zooms.image),
             OpenItem::Kicad(viewer) => {
                 if viewer.show(ui, &name, stock) {
                     open_externally(viewer.root(), events);
@@ -804,7 +809,7 @@ impl Workspace {
                 }
             }
             OpenItem::Pdf(view) => {
-                if let Some(page) = view.show(ui, &name, pdf_zoom) {
+                if let Some(page) = view.show(ui, &name, &mut zooms.pdf) {
                     open_page_externally(view.path(), page, events);
                 }
             }

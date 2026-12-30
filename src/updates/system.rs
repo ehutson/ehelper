@@ -1,5 +1,6 @@
 //! What the update check needs from the computer and the internet. Tests replace it.
 
+use std::io::Read;
 use std::path::PathBuf;
 use std::process::{Command, Stdio};
 use std::time::Duration;
@@ -11,6 +12,10 @@ pub trait System: Send + Sync {
     /// Where the shell would find a program.
     fn find(&self, program: &str) -> Option<PathBuf>;
     fn download(&self, url: &str) -> Result<String, String>;
+    /// Starts reading a page or file, which can be large. `accept` is the kind that is wanted.
+    fn open(&self, _url: &str, _accept: &str) -> Result<Box<dyn Read>, String> {
+        Err("no answer".to_owned())
+    }
     /// The name that package sources use for this Ubuntu, such as `noble`.
     fn ubuntu(&self) -> Option<String>;
 }
@@ -38,18 +43,19 @@ impl System for ThisComputer {
     }
 
     fn download(&self, url: &str) -> Result<String, String> {
-        use ureq::tls::{RootCerts, TlsConfig};
-        let agent: ureq::Agent = ureq::Agent::config_builder()
-            .timeout_global(Some(Duration::from_secs(30)))
-            .tls_config(
-                TlsConfig::builder()
-                    .root_certs(RootCerts::PlatformVerifier)
-                    .build(),
-            )
-            .build()
-            .into();
+        let agent = agent(Duration::from_secs(30));
         let read = || agent.get(url).call()?.body_mut().read_to_string();
         read().map_err(|error| error.to_string())
+    }
+
+    fn open(&self, url: &str, accept: &str) -> Result<Box<dyn Read>, String> {
+        // Long enough for an installer over a slow connection.
+        let answer = agent(Duration::from_secs(15 * 60))
+            .get(url)
+            .header("Accept", accept)
+            .call()
+            .map_err(|error| error.to_string())?;
+        Ok(Box::new(answer.into_body().into_reader()))
     }
 
     fn ubuntu(&self) -> Option<String> {
@@ -59,4 +65,19 @@ impl System for ThisComputer {
             .find_map(|line| line.strip_prefix("UBUNTU_CODENAME="))?;
         Some(name.trim_matches('"').to_owned())
     }
+}
+
+fn agent(timeout: Duration) -> ureq::Agent {
+    use ureq::tls::{RootCerts, TlsConfig};
+    ureq::Agent::config_builder()
+        .timeout_global(Some(timeout))
+        .timeout_connect(Some(Duration::from_secs(30)))
+        .timeout_recv_response(Some(Duration::from_secs(30)))
+        .tls_config(
+            TlsConfig::builder()
+                .root_certs(RootCerts::PlatformVerifier)
+                .build(),
+        )
+        .build()
+        .into()
 }

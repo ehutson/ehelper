@@ -272,9 +272,8 @@ impl PdfView {
             let percent = shown.layout.scale / FULL_SIZE * 100.0 * pinch;
             *zoom = Zoom::Percent(percent.clamp(MIN_PERCENT, MAX_PERCENT));
         }
-        let largest = pages.iter().fold(Vec2::ZERO, |all, page| all.max(*page));
         let room = (view - Vec2::splat(2.0 * GAP)).max(vec2(1.0, 1.0));
-        let percent = zoom.percent(largest * FULL_SIZE, room);
+        let percent = zoom.percent(usual_size(&pages) * FULL_SIZE, room);
         let layout = Layout::new(&pages, percent / 100.0 * FULL_SIZE, view.x);
 
         let now = ui.input(|i| i.time);
@@ -293,6 +292,8 @@ impl PdfView {
             // The window may be changing size, which shouldn't move the text.
             (None, _) => vec2(view.x / 2.0, 0.0),
         };
+        // It would look like a shadow on the white paper.
+        ui.spacing_mut().scroll.fade.strength = 0.0;
         let mut scroll = egui::ScrollArea::both()
             .id_salt(&self.file.path)
             .auto_shrink(false);
@@ -342,7 +343,9 @@ impl PdfView {
     /// Where to scroll to, if anywhere. `anchor` is what stays in place while zooming.
     fn offset(&mut self, layout: &Layout, view: Vec2, anchor: Vec2) -> Option<Vec2> {
         let shown = self.shown.as_ref();
-        let mut offset = shown.map_or(Vec2::ZERO, |shown| shown.view.min.to_vec2());
+        // Starts in the middle, because a few pages can be wider than the view.
+        let middle = vec2((layout.size.x - view.x) / 2.0, 0.0);
+        let mut offset = shown.map_or(middle, |shown| shown.view.min.to_vec2());
         let zoomed = shown.filter(|shown| shown.layout.scale != layout.scale);
         if let Some(shown) = zoomed {
             let place = shown.layout.place((offset + anchor).to_pos2());
@@ -517,7 +520,9 @@ impl PdfView {
                 let edge = ui.clip_rect();
                 let beyond = at - edge.clamp(at);
                 if beyond != Vec2::ZERO {
-                    let step = 8.0 * beyond * ui.input(|i| i.stable_dt).min(0.1);
+                    // Points per second. A maximized window leaves little room to go beyond.
+                    let speed = 8.0 * beyond + 200.0 * beyond.normalized();
+                    let step = speed * ui.input(|i| i.stable_dt).min(0.1);
                     ui.scroll_with_delta_animation(-step, egui::style::ScrollAnimation::none());
                     ui.ctx().request_repaint();
                 }
@@ -602,9 +607,21 @@ impl Found {
 }
 
 fn top_of(page: usize) -> Place {
-    // A little of the gap above the page shows that it starts there.
     let at = Pos2::ZERO;
     Place { page, at }
+}
+
+/// The size of most pages. Datasheets often have a few drawings on wider ones, and
+/// all others would be hard to read if those had to fit.
+fn usual_size(pages: &[Vec2]) -> Vec2 {
+    let mut counts: HashMap<[i32; 2], usize> = HashMap::new();
+    let rounded = |size: &Vec2| [size.x.round() as i32, size.y.round() as i32];
+    for page in pages {
+        *counts.entry(rounded(page)).or_default() += 1;
+    }
+    // The first of equally common sizes.
+    let usual = pages.iter().rev().max_by_key(|page| counts[&rounded(page)]);
+    usual.copied().unwrap_or(vec2(1.0, 1.0))
 }
 
 fn place_id(path: &Path) -> Id {
@@ -614,4 +631,19 @@ fn place_id(path: &Path) -> Id {
 fn version(path: &Path) -> Version {
     let metadata = fs::metadata(path).ok()?;
     Some((metadata.modified().ok()?, metadata.len()))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_few_wide_pages_do_not_shrink_the_others() {
+        let (tall, wide) = (vec2(612.0, 792.0), vec2(842.0, 595.0));
+        assert_eq!(
+            usual_size(&[wide, tall, vec2(611.7, 792.3)]).x.round(),
+            612.0
+        );
+        assert_eq!(usual_size(&[tall, wide]), tall);
+    }
 }
