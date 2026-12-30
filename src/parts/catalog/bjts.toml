@@ -319,6 +319,17 @@ values = [
 [[part.datasheet.pinout]]
 package = "TO-126"
 pins = ["Emitter", "Collector", "Base"]
+[[part.datasheet]]
+maker = "ST"
+document = "BD135/BD136/BD139/BD140 Rev. 5, May 2008"
+url = "https://www.st.com/resource/en/datasheet/bd139.pdf"
+values = [
+    ["Collector-emitter voltage, max", "BD135: 45 V, BD139: 80 V"],
+    ["Collector current, max", "1.5 A"],
+]
+[[part.datasheet.pinout]]
+package = "SOT-32"
+pins = ["Base", "Collector", "Emitter"]
 
 [[part]]
 name = "BD136, BD138 and BD140"
@@ -337,6 +348,17 @@ values = [
 [[part.datasheet.pinout]]
 package = "TO-126"
 pins = ["Emitter", "Collector", "Base"]
+[[part.datasheet]]
+maker = "ST"
+document = "BD135/BD136/BD139/BD140 Rev. 5, May 2008"
+url = "https://www.st.com/resource/en/datasheet/bd139.pdf"
+values = [
+    ["Collector-emitter voltage, max", "BD136: 45 V, BD140: 80 V"],
+    ["Collector current, max", "1.5 A"],
+]
+[[part.datasheet.pinout]]
+package = "SOT-32"
+pins = ["Base", "Collector", "Emitter"]
 
 [[part]]
 name = "TIP41C and TIP42C"

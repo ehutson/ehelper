@@ -16,7 +16,7 @@ const LINE: f32 = 22.0;
 
 pub fn draw(ui: &mut egui::Ui, pinout: &Pinout) {
     let size = match pinout.package {
-        Package::To92 | Package::To126 => vec2(300.0, 170.0),
+        Package::To92 | Package::To126 | Package::Sot32 => vec2(300.0, 170.0),
         Package::To220 => vec2(300.0, 200.0),
         Package::To220x5 => vec2(300.0, 200.0),
         Package::To220x11 => vec2(560.0, 200.0),
@@ -38,10 +38,11 @@ pub fn draw(ui: &mut egui::Ui, pinout: &Pinout) {
         text: ui.visuals().strong_text_color(),
         weak: ui.visuals().weak_text_color(),
         pins: &pinout.pins,
+        from_right: pinout.package == Package::Sot32,
     };
     match pinout.package {
         Package::To92 => sketch.to92(),
-        Package::To126 => sketch.tabbed(90.0, 34.0, false),
+        Package::To126 | Package::Sot32 => sketch.tabbed(90.0, 34.0, false),
         Package::To220 => sketch.tabbed(110.0, 36.0, true),
         Package::To220x5 => sketch.tabbed(230.0, 50.0, true),
         Package::To220x11 => sketch.tabbed(500.0, 46.0, true),
@@ -69,6 +70,8 @@ struct Sketch<'a> {
     text: Color32,
     weak: Color32,
     pins: &'a [String],
+    /// Pin 1 is the rightmost lead instead of the leftmost.
+    from_right: bool,
 }
 
 impl Sketch<'_> {
@@ -90,14 +93,19 @@ impl Sketch<'_> {
             .line_segment([from, to], Stroke::new(5.0, METAL));
     }
 
-    /// Pin 1 on the left, all leads pointing down, as the TO-92, TO-126 and TO-220 do.
+    /// All leads pointing down, as the TO-92, TO-126 and TO-220 do. Pin 1 is normally on the left.
     fn leads_down(&self, body_bottom: f32, spacing: f32) {
         // Side by side, long names only fit when the leads are bent apart on paper.
         let label_spacing = if self.pins.len() == 3 { 92.0 } else { spacing };
         let middle = (self.pins.len() - 1) as f32 / 2.0;
         let lead_end = self.area.bottom() - 42.0;
         for (index, name) in self.pins.iter().enumerate() {
-            let offset = index as f32 - middle;
+            let from_left = index as f32 - middle;
+            let offset = if self.from_right {
+                -from_left
+            } else {
+                from_left
+            };
             let x = self.area.center().x + offset * spacing;
             let label_x = self.area.center().x + offset * label_spacing;
             let bend = pos2(x, body_bottom + 14.0);
