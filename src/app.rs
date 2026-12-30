@@ -6,6 +6,7 @@ use crate::calculators::ui::{CalculatorsPage, SaveRequest};
 use crate::identify::ui::IdentifyPage;
 use crate::inventory::Stock;
 use crate::inventory::ui::InventoryPage;
+use crate::markdown;
 use crate::notice::Notice;
 use crate::parts::ui::PartsPage;
 use crate::projects::ui::{Event, ProjectsPage};
@@ -42,6 +43,7 @@ impl App {
         ctx: &egui::Context,
     ) -> Result<Self, StoreError> {
         egui_extras::install_image_loaders(ctx);
+        ctx.set_fonts(markdown::theme::fonts());
         ctx.all_styles_mut(|style| {
             for font in style.text_styles.values_mut() {
                 font.size *= 1.12;

@@ -1,6 +1,6 @@
 [package]
 name = "ehelper"
-version = "0.15.0"
+version = "0.16.0"
 edition = "2024"
 rust-version = "1.95"
 description = "Desktop workbench for electronics projects and audio calculators"
@@ -14,7 +14,6 @@ base64 = "0.22"
 directories = "6"
 eda-view = { path = "vendor/eda-view" }
 eframe = { version = "0.38", default-features = false, features = ["accesskit", "clipboard", "default_fonts", "glow", "links", "system_fonts", "wayland", "x11"] }
-egui_commonmark = "0.27"
 egui_extras = { version = "0.38", features = ["file", "image", "svg", "svg_text"] }
 egui_plot = "0.39"
 i_overlay = "4.5"
@@ -37,6 +36,8 @@ rodio = { version = "0.23", default-features = false, features = ["playback", "w
 hound = "3.5.1"
 ureq = { version = "3", default-features = false, features = ["platform-verifier", "rustls"] }
 zip = { version = "9", default-features = false, features = ["deflate"] }
+syntect = { version = "5.3.0", default-features = false, features = ["default-syntaxes", "regex-fancy", "parsing"] }
+pulldown-cmark = { version = "0.13", default-features = false }
 
 [dev-dependencies]
 egui_kittest = "0.38"
@@ -56,4 +57,5 @@ assets = [
     ["target/release/ehelper", "usr/bin/", "755"],
     ["assets/ehelper.desktop", "usr/share/applications/", "644"],
     ["assets/ehelper.svg", "usr/share/icons/hicolor/scalable/apps/", "644"],
+    ["assets/fonts/LICENSE.txt", "usr/share/doc/ehelper/fonts-license.txt", "644"],
 ]
