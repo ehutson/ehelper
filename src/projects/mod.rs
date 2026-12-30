@@ -15,5 +15,6 @@ mod table;
 mod table_editor;
 mod text_file;
 pub mod ui;
+mod zoom;
 
 pub use store::{Calculation, Draft, Project, Store, StoreError};

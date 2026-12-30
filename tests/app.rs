@@ -851,7 +851,10 @@ fn finds_text_in_documents_and_opens_it_there() {
     wait_for(&mut app, "pedal.kicad_sch (3)");
 
     click_part(&mut app, "Page 2");
-    assert!(app.query_by_label("Open at page 2").is_some());
+    wait_for(&mut app, "of 2");
+    app.run_steps(3);
+    let page = |app: &Window| app.get_by_label("Page").value();
+    assert_eq!(page(&app).as_deref(), Some("2"));
 
     click_part(&mut app, "A2  ");
     let cell = app.get_by_role_and_label(Role::TextInput, "A2");
@@ -888,6 +891,86 @@ fn finds_text_in_documents_and_opens_it_there() {
     click(&mut app, "Clear");
     assert!(app.query_by_label("In documents").is_none());
     assert!(note(&app));
+}
+
+/// The texts that were copied while running a few frames.
+fn copied(window: &mut Window) -> Vec<String> {
+    let mut texts = vec![];
+    for _ in 0..3 {
+        window.step();
+        for command in &window.output().platform_output.commands {
+            if let egui::OutputCommand::CopyText(text) = command {
+                texts.push(text.clone());
+            }
+        }
+    }
+    texts
+}
+
+#[test]
+fn a_pdf_is_paged_through_and_its_text_copied() {
+    let (data, folder) = (tempfile::tempdir().unwrap(), tempfile::tempdir().unwrap());
+    let path = folder.path().join("amp.pdf");
+    fs::write(&path, pdf_with("Use a TL072 here")).unwrap();
+    fs::write(folder.path().join("broken.pdf"), "%PDF-1.4").unwrap();
+    let mut app = window(data.path());
+    add_project(&mut app, folder.path(), "Boost");
+    wait_for(&mut app, "amp.pdf");
+    click(&mut app, "amp.pdf");
+    wait_for(&mut app, "of 2");
+    app.run_steps(3);
+
+    let page = |app: &Window| app.get_by_label("Page").value();
+    assert_eq!(page(&app).as_deref(), Some("1"));
+    for (key, expected) in [
+        (egui::Key::ArrowRight, "2"),
+        (egui::Key::ArrowLeft, "1"),
+        (egui::Key::End, "2"),
+        (egui::Key::Home, "1"),
+    ] {
+        press(&mut app, key);
+        assert_eq!(page(&app).as_deref(), Some(expected), "{key:?}");
+    }
+    click(&mut app, "Next");
+    assert_eq!(page(&app).as_deref(), Some("2"));
+
+    // The whole page is in view, so its place on screen is easy to work out.
+    click(&mut app, "Fit");
+    press(&mut app, egui::Key::End);
+    let view = egui::Rect::from_min_max(egui::pos2(490.0, 200.0), egui::pos2(1190.0, 790.0));
+    let start = Instant::now();
+    let word = 'found: loop {
+        assert!(start.elapsed() < Duration::from_secs(20), "no text");
+        for x in (view.left() as i32..view.right() as i32).step_by(12) {
+            for y in (view.top() as i32..view.bottom() as i32).step_by(6) {
+                app.hover_at(egui::pos2(x as f32, y as f32));
+                app.step();
+                if app.output().platform_output.cursor_icon == egui::CursorIcon::Text {
+                    break 'found egui::pos2(x as f32, y as f32);
+                }
+            }
+        }
+    };
+    let press_mouse = |app: &mut Window, at: egui::Pos2, pressed: bool| {
+        app.event(egui::Event::PointerButton {
+            pos: at,
+            button: egui::PointerButton::Primary,
+            pressed,
+            modifiers: egui::Modifiers::NONE,
+        });
+        app.step();
+    };
+    // From before the first word to beyond the last.
+    let (before, beyond) = (word - egui::vec2(30.0, 0.0), word + egui::vec2(300.0, 0.0));
+    press_mouse(&mut app, before, true);
+    app.hover_at(beyond);
+    app.step();
+    press_mouse(&mut app, beyond, false);
+    app.event(egui::Event::Copy);
+    assert_eq!(copied(&mut app), ["Use a TL072 here"]);
+
+    press(&mut app, egui::Key::ArrowDown);
+    wait_for(&mut app, "This file is damaged or has a password.");
 }
 
 #[test]
