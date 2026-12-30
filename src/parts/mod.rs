@@ -131,6 +131,17 @@ pub struct Pinout {
     pub source: PinSource,
 }
 
+impl Pinout {
+    /// The body and its pins from left to right, whichever side the maker counts from.
+    fn drawn_order(&self) -> (Package, Vec<&str>) {
+        let pins = self.pins.iter().map(String::as_str);
+        match self.package {
+            Package::Sot32 => (Package::To126, pins.rev().collect()),
+            package => (package, pins.collect()),
+        }
+    }
+}
+
 #[derive(Debug, Default, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
 pub enum PinSource {
@@ -146,6 +157,9 @@ pub enum Package {
     To92,
     #[serde(rename = "TO-126")]
     To126,
+    /// The same body as the TO-126, but ST counts its pins from the other side.
+    #[serde(rename = "SOT-32")]
+    Sot32,
     #[serde(rename = "TO-220")]
     To220,
     #[serde(rename = "TO-220-5")]
@@ -171,9 +185,10 @@ pub enum Package {
 }
 
 impl Package {
-    pub const ALL: [Self; 13] = [
+    pub const ALL: [Self; 14] = [
         Self::To92,
         Self::To126,
+        Self::Sot32,
         Self::To220,
         Self::To220x5,
         Self::To220x11,
@@ -191,6 +206,7 @@ impl Package {
         match self {
             Self::To92 => "TO-92",
             Self::To126 => "TO-126",
+            Self::Sot32 => "SOT-32 (ST's TO-126)",
             Self::To220 => "TO-220",
             Self::To220x5 => "TO-220, 5 leads",
             Self::To220x11 => "TO-220, 11 leads",
@@ -212,6 +228,7 @@ impl Package {
             Self::To126 | Self::To220 | Self::To220x5 | Self::To220x11 => {
                 "Printed side facing you, leads down"
             }
+            Self::Sot32 => "Printed side facing you, leads down. ST counts from the right",
             Self::To18 | Self::To3 => "From below, leads pointing at you",
             Self::Sot23 | Self::Dip8 | Self::Dip14 | Self::Dip16 => "From above",
             Self::AxialDiode => "The band marks the cathode",
@@ -223,7 +240,13 @@ impl Package {
     pub fn pin_count(self) -> Option<usize> {
         Some(match self {
             Self::AxialDiode => 2,
-            Self::To92 | Self::To126 | Self::To220 | Self::To18 | Self::To3 | Self::Sot23 => 3,
+            Self::To92
+            | Self::To126
+            | Self::Sot32
+            | Self::To220
+            | Self::To18
+            | Self::To3
+            | Self::Sot23 => 3,
             Self::To220x5 => 5,
             Self::Dip8 => 8,
             Self::To220x11 => 11,
@@ -242,9 +265,11 @@ impl Part {
             .iter()
             .enumerate()
             .find(|(index, pinout)| {
-                pinouts[..*index]
-                    .iter()
-                    .any(|other| other.package == pinout.package && other.pins != pinout.pins)
+                let (package, order) = pinout.drawn_order();
+                pinouts[..*index].iter().any(|other| {
+                    let (other_package, other_order) = other.drawn_order();
+                    other_package == package && other_order != order
+                })
             })
             .map(|(_, pinout)| pinout.package)
     }
@@ -460,5 +485,11 @@ mod tests {
         assert_eq!(part("MPSA18").conflicting_package(), None);
         // The same order in two packages isn't a disagreement.
         assert_eq!(part("J201").conflicting_package(), None);
+        // ST's BD139 has the same leads as onsemi's, numbered from the other side.
+        let mut bd139 = part("BD139").clone();
+        assert_eq!(bd139.datasheets[1].pinouts[0].package, Package::Sot32);
+        assert_eq!(bd139.conflicting_package(), None);
+        bd139.datasheets[1].pinouts[0].pins.reverse();
+        assert_eq!(bd139.conflicting_package(), Some(Package::Sot32));
     }
 }
