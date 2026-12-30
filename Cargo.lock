@@ -1309,7 +1309,7 @@ dependencies = [
 
 [[package]]
 name = "ehelper"
-version = "0.19.0"
+version = "0.18.0"
 dependencies = [
  "base64 0.22.1",
  "directories",
