@@ -9,7 +9,7 @@ use eframe::egui::{self, RichText, vec2};
 use super::diagram::{self, Drawing};
 
 /// Makes a diagram's letters as large as the text around it.
-const FULL_SCALE: f32 = 0.9;
+const FULL_SCALE: f32 = 1.0;
 /// Smaller letters would be hard to read, so wider diagrams scroll sideways.
 const SMALLEST_SCALE: f32 = 0.6;
 

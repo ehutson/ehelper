@@ -665,6 +665,43 @@ fn a_note_shows_its_diagrams_and_the_text_of_a_broken_one() {
 }
 
 #[test]
+fn a_note_can_be_ticked_off_and_followed_in_the_preview() {
+    let (data, folder) = (tempfile::tempdir().unwrap(), tempfile::tempdir().unwrap());
+    let path = folder.path().join("todo.md");
+    let filler = "Text\n\n".repeat(60);
+    let text = format!(
+        "Go to [the parts](#parts--tools).\n\n- [ ] Etch é\n  - [x] Drill\n\n\
+         | Part | Done |\n|---|---|\n| R1 | **yes** |\n\n{filler}## Parts & tools\n\n{filler}"
+    );
+    fs::write(&path, &text).unwrap();
+    let mut app = window(data.path());
+    add_project(&mut app, folder.path(), "Fuzz");
+    wait_for(&mut app, "todo.md");
+    click(&mut app, "todo.md");
+    click(&mut app, "Preview");
+    assert!(app.query_by_label("yes").is_some());
+
+    for label in ["Etch é", "Drill"] {
+        app.get_by_role_and_label(Role::CheckBox, label).click();
+        app.run_steps(3);
+    }
+    // Leaving the note saves it.
+    click(&mut app, "Calculators");
+    let ticked = text.replace("[ ] Etch", "[x] Etch");
+    let ticked = ticked.replace("[x] Drill", "[ ] Drill");
+    assert_eq!(fs::read_to_string(&path).unwrap(), ticked);
+
+    click(&mut app, "Projects");
+    let heading = |app: &Window| app.get_by_label("Parts & tools").rect().top();
+    assert!(heading(&app) > 800.0);
+    app.get_by_role_and_label(Role::Link, "the parts").click();
+    // Scrolling there takes a moment.
+    app.run_steps(60);
+    let top = heading(&app);
+    assert!((50.0..250.0).contains(&top), "{top}");
+}
+
+#[test]
 fn a_note_shows_the_images_in_its_folders() {
     let (data, folder) = (tempfile::tempdir().unwrap(), tempfile::tempdir().unwrap());
     let save = |name: &str, width, height| {
